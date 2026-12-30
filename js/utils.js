@@ -73,6 +73,7 @@ FC27.utils = (() => {
   /**
    * Возвращает true/false, а если передан input — введённую строку или null.
    * dialog({ title, text, confirmText, cancelText, danger, input: { label, value, ... } })
+   * input.groups — выпадающий список: [{ label, options: [[значение, подпись]] }]
    */
   function dialog({ title, text = '', confirmText, cancelText = 'Отмена', danger = false, input = null }) {
     return new Promise((resolve) => {
@@ -84,8 +85,11 @@ FC27.utils = (() => {
           <h2 id="dialog-title">${esc(title)}</h2>
           ${text ? `<p>${esc(text)}</p>` : ''}
           ${input ? `<label class="field"><span>${esc(input.label)}</span>
+            ${input.groups ? `<select name="value" required>${input.groups.map((group) =>
+              `<optgroup label="${esc(group.label)}">${group.options.map(([value, label]) =>
+                `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</optgroup>`).join('')}</select>` : `
             <input name="value" value="${esc(input.value)}" autocomplete="off" required
-              ${input.type === 'number' ? `type="number" inputmode="numeric" min="${input.min}" max="${input.max}" step="1"` : `maxlength="${input.maxLength}"`}></label>` : ''}
+              ${input.type === 'number' ? `type="number" inputmode="numeric" min="${input.min}" max="${input.max}" step="1"` : `maxlength="${input.maxLength}"`}>`}</label>` : ''}
           <div class="dialog__actions">
             <button type="button" class="btn btn--ghost" data-cancel>${esc(cancelText)}</button>
             <button type="submit" value="ok" class="btn ${danger ? 'btn--danger' : 'btn--primary'}">${esc(confirmText)}</button>
@@ -94,13 +98,17 @@ FC27.utils = (() => {
       document.body.append(box);
       box.addEventListener('close', () => {
         const ok = box.returnValue === 'ok';
-        const value = input ? $('input', box).value.trim() : null;
+        const value = input ? $('[name="value"]', box).value.trim() : null;
         box.remove();
         resolve(input ? (ok ? value : null) : ok);
       });
       $('[data-cancel]', box).addEventListener('click', () => box.close(''));
       box.showModal();
-      if (input) $('input', box).select();
+      if (input) {
+        const field = $('[name="value"]', box);
+        field.focus();
+        field.select?.();
+      }
       else $('[data-cancel]', box).focus();
     });
   }

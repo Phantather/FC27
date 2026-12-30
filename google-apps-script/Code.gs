@@ -199,12 +199,14 @@ function routes_() {
     'register': { run: registerParticipant_, write: true },
 
     'admin.login': { run: adminLogin_ },
-    'admin.state': { run: buildState_, admin: true },
+    'admin.state': { run: buildAdminState_, admin: true },
     'admin.addParticipant': { run: addParticipant_, admin: true, write: true },
     'admin.renameParticipant': { run: renameParticipant_, admin: true, write: true },
     'admin.setSkill': { run: setSkill_, admin: true, write: true },
     'admin.deleteParticipant': { run: deleteParticipant_, admin: true, write: true },
     'admin.setCounts': { run: setCounts_, admin: true, write: true },
+    'admin.setClubs': { run: setClubs_, admin: true, write: true },
+    'admin.changeTeam': { run: changeTeam_, admin: true, write: true },
     'admin.startTournament': { run: startTournament_, admin: true, write: true },
     'admin.saveResult': { run: saveResult_, admin: true, write: true },
     'admin.clearResult': { run: clearResult_, admin: true, write: true },
@@ -247,7 +249,7 @@ function dispatch_(request) {
       const data = route.run(request) || {};
       SpreadsheetApp.flush();
       bumpStateVersion_();
-      data.state = buildState_();
+      data.state = route.admin ? buildAdminState_() : buildState_();
       return { ok: true, data: data };
     });
   } catch (err) {
@@ -400,7 +402,7 @@ function adminLogin_(request) {
   const payload = expires + '.' + Utilities.getUuid();
   return {
     token: payload + '.' + hmac_(payload, properties.getProperty('ADMIN_SESSION_SECRET')),
-    state: buildState_()
+    state: buildAdminState_()
   };
 }
 
@@ -902,6 +904,77 @@ function setCounts_(request) {
   selectTopClubs_(function (league) { return counts[league]; });
 }
 
+/** clubs: [{ league, name }] — точный список клубов в розыгрыше. */
+function setClubs_(request) {
+  requireNotStarted_();
+  const wanted = {};
+  (Array.isArray(request.clubs) ? request.clubs : []).forEach(function (club) {
+    if (club) wanted[clubKey_(club.league, club.name)] = true;
+  });
+  const data = readClubs_();
+  data.clubs.forEach(function (club) {
+    club.inDraw = Object.prototype.hasOwnProperty.call(wanted, club.key);
+  });
+  const total = data.clubs.filter(function (club) { return club.inDraw; }).length;
+  if (total !== Object.keys(wanted).length) {
+    throw apiError_('STALE', 'Список клубов в таблице изменился. Обновите данные и выберите клубы заново.');
+  }
+  const needed = Math.max(LIMITS.MIN_PLAYERS, readTable_(TABLES.PARTICIPANTS).rows.length);
+  if (total < needed) {
+    throw apiError_('NOT_ENOUGH_CLUBS', 'Команд выбрано ' + total + ', а нужно не меньше ' + needed + '.');
+  }
+  applyStrength_(data.clubs);
+  writeSelection_(data, ['Участвует', 'Сила (1–10)']);
+}
+
+/**
+ * Смена команды после запуска. Если клуб занят, участники обмениваются клубами;
+ * swapWith — владелец, которого видел администратор: если за это время клуб
+ * перешёл к другому, случайного обмена не будет.
+ */
+function changeTeam_(request) {
+  const matches = readMatches_();
+  if (!matches.rows.length) {
+    throw apiError_('NOT_STARTED', 'Команды выдаются при запуске турнира, менять пока нечего.');
+  }
+  const participants = readTable_(TABLES.PARTICIPANTS);
+  const participant = findParticipant_(participants, request.id);
+  const key = clubKey_(request.league, request.name);
+  const club = readClubsInDraw_().filter(function (c) { return c.key === key; })[0];
+  if (!club) throw apiError_('STALE', 'Такого клуба нет в розыгрыше. Обновите данные.');
+
+  const owner = participants.rows.filter(function (p) { return clubKey_(p['Лига'], p['Команда']) === key; })[0];
+  if (owner && owner.ID === participant.ID) throw apiError_('SAME_TEAM', 'У участника уже эта команда.');
+  if ((owner ? owner.ID : null) !== (request.swapWith || null)) {
+    throw apiError_('STALE', 'Клуб ' + club.name + ' уже перешёл к другому участнику. Выберите ещё раз.');
+  }
+
+  const changes = {};
+  if (owner) changes[owner.ID] = pick_(participant, TEAM_COLUMNS);
+  changes[participant.ID] = teamColumns_(club);
+  updateAllRows_(participants, TEAM_COLUMNS, function (p) { return changes[p.ID] || pick_(p, TEAM_COLUMNS); });
+
+  updateAllRows_(matches, ['Команда 1', 'Команда 2'], function (match) {
+    const first = changes[match['ID 1']];
+    const second = changes[match['ID 2']];
+    return {
+      'Команда 1': first ? first['Команда'] : match['Команда 1'],
+      'Команда 2': second ? second['Команда'] : match['Команда 2']
+    };
+  });
+  writeResults_();
+}
+
+function teamColumns_(club) {
+  return { 'Команда': club.name, 'Лига': club.league, 'Название в FC 27': club.inGame, 'Сила команды': club.strength };
+}
+
+function pick_(row, headers) {
+  const result = {};
+  headers.forEach(function (h) { result[h] = row[h]; });
+  return result;
+}
+
 /* ---------- Пункты меню таблицы ---------- */
 
 function useTopClubs() {
@@ -1042,8 +1115,7 @@ function startTournament_() {
 
   const teams = drawTeams_(rows.map(function (p) { return { id: p.ID, skill: toLevel_(p['Навык']) }; }), clubs);
   updateAllRows_(participants, TEAM_COLUMNS, function (p) {
-    const club = teams[p.ID];
-    return { 'Команда': club.name, 'Лига': club.league, 'Название в FC 27': club.inGame, 'Сила команды': club.strength };
+    return teamColumns_(teams[p.ID]);
   });
 
   const schedule = [];
@@ -1095,6 +1167,15 @@ function newTournament_() {
 function isSetUp_() {
   const spreadsheet = getSpreadsheet_();
   return Object.keys(TABLES).every(function (key) { return spreadsheet.getSheetByName(TABLES[key].name); });
+}
+
+/** Администратору дополнительно нужны все клубы, в том числе вне розыгрыша. */
+function buildAdminState_() {
+  const state = buildState_();
+  state.allClubs = readClubs_().clubs.map(function (club) {
+    return { name: club.name, league: club.league, inGame: club.inGame, logo: club.logo, rating: club.rating, inDraw: club.inDraw };
+  });
+  return state;
 }
 
 /** Всё, что видит сайт, каждый раз собирается из таблиц. */

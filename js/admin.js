@@ -63,7 +63,7 @@
       return data;
     } catch (error) {
       if (error.code !== 'UNAUTHORIZED') toast(error.message, 'error');
-      if (['NOT_FOUND', 'TOURNAMENT_ACTIVE'].includes(error.code)) request('state').catch(() => {});
+      if (['STALE', 'NOT_FOUND', 'TOURNAMENT_ACTIVE'].includes(error.code)) request('state').catch(() => {});
       return null;
     }
   }
@@ -80,7 +80,7 @@
 
     renderPlayers();
     renderTournament(played);
-    renderCounts();
+    renderClubs();
     renderResults();
     render($('#standings'), standingsTable(state));
   }
@@ -121,6 +121,7 @@
         <td><time datetime="${esc(p.registeredAt)}">${esc(formatDate(p.registeredAt))}</time></td>
         <td><div class="actions">
           ${started ? '' : '<button class="btn btn--ghost btn--small" data-do="skill">Изменить навык</button>'}
+          ${started && p.team ? '<button class="btn btn--ghost btn--small" data-do="team">Сменить команду</button>' : ''}
           <button class="btn btn--ghost btn--small" data-do="rename">Изменить имя</button>
           ${started ? '' : '<button class="btn btn--text btn--small" data-do="delete">Удалить</button>'}
         </div></td>
@@ -130,7 +131,7 @@
         ${started ? '<th scope="col">Команда</th><th scope="col">Лига</th>' : ''}
         <th scope="col">Регистрация</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-      ${started ? '<p class="note note--small">Пока идёт турнир, состав, навыки и команды закреплены. Можно изменить только имя.</p>' : ''}`);
+      ${started ? '<p class="note note--small">После запуска состав и навыки закреплены. Команду и имя участника изменить можно.</p>' : ''}`);
   }
 
   function formatDate(iso) {
@@ -163,27 +164,50 @@
     render($('#admin-schedule'), isStarted(state) ? schedule(state) : '');
   }
 
-  /* ---------- Клубы по лигам ---------- */
+  /* ---------- Клубы в розыгрыше ---------- */
 
-  function renderCounts() {
-    const form = $('#counts');
-    form.hidden = isStarted(state);
-    render($('#counts-fields'), state.leagues.map((l) => `
-      <label class="field"><span>${esc(l.league)} (до ${l.total})</span>
-        <input type="number" inputmode="numeric" min="0" max="${l.total}" step="1" required value="${l.count}" data-league-name="${esc(l.league)}"></label>`).join(''));
-    renderCountsTotal();
+  function renderClubs() {
+    $('#clubs').hidden = isStarted(state);
+    render($('#clubs-fields'), state.leagues.map(({ league, total }) => `
+      <fieldset class="picker" data-league="${esc(league)}">
+        <legend>${esc(league)}</legend>
+        <label class="picker__top">Выбрано
+          <input type="number" inputmode="numeric" min="0" max="${total}" step="1" data-top aria-label="${esc(league)}: сколько сильнейших клубов взять">
+          из ${total}</label>
+        <div class="picker__clubs">${state.allClubs.filter((c) => c.league === league).map((c) => `
+          <label class="pick"><input type="checkbox" value="${esc(c.name)}" ${c.inDraw ? 'checked' : ''}>
+            ${crest(c, 's')}<span>${esc(c.name)}</span><b title="Рейтинг FC 27">${c.rating || '–'}</b></label>`).join('')}</div>
+      </fieldset>`).join(''));
+    renderClubsTotal();
   }
 
-  function renderCountsTotal() {
-    const total = $$('#counts-fields input').reduce((sum, i) => sum + (Number(i.value) || 0), 0);
-    $('#counts-total').textContent = `Всего клубов: ${total}. Участников сейчас: ${state.participants.length}.`;
+  const pickedClubs = () => $$('#clubs-fields .pick input:checked').map((box) =>
+    ({ league: box.closest('fieldset').dataset.league, name: box.value }));
+
+  function renderClubsTotal() {
+    $$('#clubs-fields fieldset').forEach((group) => {
+      const field = $('[data-top]', group);
+      if (field !== document.activeElement) field.value = $$('.pick input:checked', group).length;
+    });
+    const total = pickedClubs().length;
+    const needed = Math.max(state.minPlayers, state.participants.length);
+    $('#clubs-total').textContent = `Выбрано клубов: ${total}. ` + (total < needed
+      ? `Нужно не меньше ${needed}.` : `Участников сейчас: ${state.participants.length}.`);
+    $('#clubs [type="submit"]').disabled = total < needed;
   }
 
-  $('#counts').addEventListener('input', renderCountsTotal);
-  $('#counts').addEventListener('submit', (event) => {
+  $('#clubs').addEventListener('input', (event) => {
+    // Число отмечает столько же сильнейших клубов: они идут первыми.
+    if (event.target.matches('[data-top]')) {
+      const count = Number(event.target.value);
+      $$('.pick input', event.target.closest('fieldset')).forEach((box, index) => { box.checked = index < count; });
+    }
+    renderClubsTotal();
+  });
+  $('#clubs').addEventListener('focusout', () => state && setTimeout(() => state && renderClubsTotal()));
+  $('#clubs').addEventListener('submit', (event) => {
     event.preventDefault();
-    const counts = Object.fromEntries($$('#counts-fields input').map((i) => [i.dataset.leagueName, Number(i.value)]));
-    act($('button', event.target), 'setCounts', { counts }, 'Набор клубов сохранён, сила пересчитана');
+    act($('[type="submit"]', event.target), 'setClubs', { clubs: pickedClubs() }, 'Клубы сохранены, сила пересчитана');
   });
 
   /* ---------- Результаты ---------- */
@@ -280,6 +304,9 @@
         if (next && Number(next) !== skill) act(button, 'setSkill', { id, skill: Number(next) }, 'Навык изменён');
         break;
       }
+      case 'team':
+        changeTeam(button, player);
+        break;
       case 'delete':
         if (await dialog({ title: 'Удалить участника?', text: `${name} исчезнет из списка и сможет записаться заново.`, confirmText: 'Удалить', danger: true })) {
           act(button, 'deleteParticipant', { id }, 'Участник удалён');
@@ -287,6 +314,36 @@
         break;
     }
   });
+
+  /** Свободный клуб просто выдаётся, занятый — обмен с его владельцем. */
+  async function changeTeam(button, player) {
+    const keyOf = (club) => `${club.league}|${club.name}`;
+    const owners = new Map(state.participants.filter((p) => p.team).map((p) => [keyOf(p.team), p]));
+    const options = state.clubs.filter((club) => keyOf(club) !== keyOf(player.team)).map((club) => ({
+      club,
+      owner: owners.get(keyOf(club)),
+      label: `${clubText(club)}, сила ${club.strength}, сумма ${player.skill + club.strength}`
+    }));
+    const toOptions = (list) => list.map((o) =>
+      [keyOf(o.club), o.owner ? `${o.label}. Сейчас у ${o.owner.name}` : o.label]);
+    const groups = [
+      { label: 'Свободные клубы', options: toOptions(options.filter((o) => !o.owner)) },
+      { label: 'Обменяться с участником', options: toOptions(options.filter((o) => o.owner)) }
+    ].filter((group) => group.options.length);
+
+    const hasPlayed = state.matches.some((m) => m.played && [m.p1, m.p2].includes(player.id));
+    const key = await dialog({
+      title: `Сменить команду: ${player.name}`,
+      text: `Сейчас: ${clubText(player.team)}, сумма ${player.skill + player.team.strength}. Чем ближе сумма к остальным, тем честнее матчи.` +
+        (hasPlayed ? ' Сыгранные матчи сохранят счёт, но в них будет показан новый клуб.' : ''),
+      confirmText: 'Сменить команду',
+      input: { label: 'Новая команда', groups }
+    });
+    if (!key) return;
+    const { club, owner } = options.find((o) => keyOf(o.club) === key);
+    act(button, 'changeTeam', { id: player.id, league: club.league, name: club.name, swapWith: owner?.id ?? null },
+      owner ? `${player.name} и ${owner.name} обменялись клубами` : `${player.name}: ${club.name}`);
+  }
 
   $('#add-form').addEventListener('submit', async (event) => {
     event.preventDefault();

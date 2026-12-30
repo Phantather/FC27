@@ -61,12 +61,14 @@
 
       <div class="tabpanel" id="panel-tournament" role="tabpanel" aria-labelledby="tab-tournament" hidden>
         <div id="launch"></div>
-        <form class="counts" id="counts">
-          <h2>Клубы по лигам</h2>
-          <p class="note">Из каждой лиги берутся сильнейшие клубы по рейтингу FC 27. Ноль убирает лигу из розыгрыша.</p>
-          <div class="counts__fields" id="counts-fields"></div>
-          <p id="counts-total" aria-live="polite"></p>
-          <button class="btn btn--ghost" type="submit">Сохранить набор</button>
+        <form class="clubs" id="clubs" novalidate>
+          <h2>Клубы в розыгрыше</h2>
+          <p class="note">Отметьте нужные клубы или укажите, сколько сильнейших взять из лиги. Число справа показывает рейтинг FC 27.</p>
+          <div class="clubs__fields" id="clubs-fields"></div>
+          <div class="clubs__save">
+            <p id="clubs-total" aria-live="polite"></p>
+            <button class="btn btn--primary" type="submit">Сохранить клубы</button>
+          </div>
         </form>
         <div id="admin-schedule"></div>
       </div>
