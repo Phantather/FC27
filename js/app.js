@@ -161,7 +161,7 @@
 
     $('#pots-note').textContent = started
       ? 'Яркие клубы достались участникам, тусклые никому не выпали.'
-      : 'Число под эмблемой показывает силу клуба: 10 у сильнейших, 1 у слабейших.';
+      : 'Число под эмблемой показывает силу клуба: чем больше, тем сильнее, максимум 10.';
     render($('#pots'), leagues.filter((l) => l.count).map(({ league }) => {
       const list = clubs.filter((c) => c.league === league);
       return `<div class="pot" data-league="${esc(league)}">

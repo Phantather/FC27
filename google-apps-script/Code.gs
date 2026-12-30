@@ -75,7 +75,8 @@ const TEAM_COLUMNS = ['Команда', 'Лига', 'Название в FC 27',
 
 /**
  * Сезон 2026/27: [клуб, лига, рейтинг FC 27, номер логотипа], от сильных к слабым.
- * При равном рейтинге важен порядок строк. После setup() рейтинг и состав
+ * При равном рейтинге сила одинаковая, а порядок строк решает, кого взять в
+ * «N сильнейших» лиги. После setup() рейтинг и состав
  * правятся на листе «Команды».
  */
 const CLUBS = [
@@ -799,8 +800,8 @@ function clubKey_(league, name) {
 
 /**
  * Все клубы листа «Команды» от сильных к слабым, без дублей.
- * Сила считается при чтении и только среди клубов в розыгрыше: клуб на позиции i
- * из N получает 10 − floor(i × 10 / N).
+ * Сила считается при чтении и только среди клубов в розыгрыше: если рейтинг выше
+ * у i клубов из N, сила равна 10 − floor(i × 10 / N). Равный рейтинг даёт равную силу.
  */
 function readClubs_() {
   const knownOrder = {};
@@ -833,10 +834,10 @@ function readClubs_() {
 }
 
 function applyStrength_(clubs) {
-  const total = clubs.filter(function (club) { return club.inDraw; }).length;
-  let position = 0;
+  const inDraw = clubs.filter(function (club) { return club.inDraw; });
   clubs.forEach(function (club) {
-    club.strength = club.inDraw ? 10 - Math.floor(position++ * 10 / total) : null;
+    const stronger = inDraw.filter(function (other) { return other.rating > club.rating; }).length;
+    club.strength = club.inDraw ? 10 - Math.floor(stronger * 10 / inDraw.length) : null;
   });
 }
 

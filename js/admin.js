@@ -186,19 +186,19 @@
 
   /**
    * Сила от 1 до 10 для текущих галочек, ещё до сохранения. Формула та же, что
-   * в applyStrength_ (Code.gs); allClubs приходит от сильных к слабым.
+   * в applyStrength_ (Code.gs): важно, у скольких отмеченных рейтинг выше.
    * У неотмеченного клуба показана сила, которую он получит, если его добавить.
    */
   function renderStrengths() {
     const picks = new Map($$('#clubs-fields .pick').map((label) =>
       [`${label.closest('fieldset').dataset.league}|${$('input', label).value}`, label]));
-    const total = pickedClubs().length;
-    let position = 0;
+    const labelOf = (club) => picks.get(`${club.league}|${club.name}`);
+    const isPicked = (club) => $('input', labelOf(club)).checked;
+    const picked = state.allClubs.filter(isPicked);
     state.allClubs.forEach((club) => {
-      const label = picks.get(`${club.league}|${club.name}`);
-      const { checked } = $('input', label);
-      $('b', label).textContent = 10 - Math.floor(position * 10 / (checked ? total : total + 1));
-      if (checked) position += 1;
+      const stronger = picked.filter((other) => other.rating > club.rating).length;
+      const total = isPicked(club) ? picked.length : picked.length + 1;
+      $('b', labelOf(club)).textContent = 10 - Math.floor(stronger * 10 / total);
     });
   }
 
