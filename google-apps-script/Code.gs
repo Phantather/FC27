@@ -1012,6 +1012,7 @@ function selectFromMenu_(perLeague) {
  * Выбирается раздача, где самая низкая сумма как можно выше, а среди таких —
  * с наименьшим разрывом между лучшей и худшей суммой. Поэтому клубы берутся
  * с верха списка, и слабые не выдаются ради чуть меньшего разрыва.
+ * Затем клубы перемешиваются в пределах ±1 очка, чтобы выпадали разные.
  *
  * Участник с меньшим навыком никогда не получит клуб слабее, чем участник с большим.
  * Порядок регистрации не важен: при равном навыке и равной силе решает случай.
@@ -1032,9 +1033,41 @@ function drawTeams_(players, clubs) {
     }
   }
 
+  const drawn = shuffleDraw_(ranked, strongest, best);
   const result = {};
-  ranked.forEach(function (player, index) { result[player.id] = best.clubs[index]; });
+  ranked.forEach(function (player, index) { result[player.id] = drawn[index]; });
   return result;
+}
+
+/**
+ * Случайно меняет клубы в готовой раздаче, не выпуская суммы из допустимых границ:
+ * если у всех поровну — на 1 очко вниз и вверх, если разрыв 1 — ещё на 1 вверх,
+ * если разрыв уже 2 и больше — границы не расширяются.
+ */
+function shuffleDraw_(ranked, clubs, best) {
+  const low = best.gap === 0 ? best.low - 1 : best.low;
+  const high = low + Math.max(2, best.gap);
+  // Сила ниже 1 не опускается, поэтому совсем слабые клубы отсекаются по рейтингу.
+  const minRating = Math.min.apply(null, best.clubs.map(function (club) { return club.rating; })) - 1;
+  const pool = clubs.filter(function (club) {
+    return best.clubs.indexOf(club) !== -1 || !(club.rating < minRating);
+  });
+  const fits = function (player, club) {
+    const total = player.skill + club.strength;
+    return total >= low && total <= high;
+  };
+
+  const picked = best.clubs.slice();
+  for (let step = 0; step < ranked.length * 200; step++) {
+    const i = Math.floor(Math.random() * ranked.length);
+    const club = pool[Math.floor(Math.random() * pool.length)];
+    const owner = picked.indexOf(club);
+    if (!fits(ranked[i], club) || (owner !== -1 && !fits(ranked[owner], picked[i]))) continue;
+    if (owner !== -1) picked[owner] = picked[i];
+    picked[i] = club;
+  }
+  // Сильнейший клуб — слабейшему игроку. Такая перестановка не выводит суммы за границы.
+  return picked.sort(function (a, b) { return b.strength - a.strength || b.rating - a.rating || 0; });
 }
 
 /** Раздача, в которой сумма каждого не больше cap, или null, если клубов не хватает. */
