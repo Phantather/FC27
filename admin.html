@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Админ-панель FC27 TOURNAMENT</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d1012">
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <header class="topbar topbar--admin">
+    <a class="brand" href="index.html">FC27</a>
+    <nav class="nav" aria-label="Сайт"><a href="index.html">На сайт</a></nav>
+    <button class="btn btn--ghost btn--small topbar__admin" id="logout" hidden>Выйти</button>
+  </header>
+
+  <main id="main">
+    <section class="login" id="login">
+      <form class="panel" id="login-form">
+        <h1>Вход администратора</h1>
+        <label class="field"><span>Пароль</span>
+          <input id="password" type="password" autocomplete="current-password" required aria-describedby="login-error"></label>
+        <p class="field-error" id="login-error" role="alert"></p>
+        <button class="btn btn--primary btn--wide" type="submit">Войти</button>
+      </form>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="status-bar">
+        <div><h1>Управление турниром</h1><p id="summary"></p></div>
+        <button class="btn btn--ghost btn--small" id="refresh">Обновить данные</button>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Разделы админ-панели">
+        <button role="tab" id="tab-players" aria-controls="panel-players" aria-selected="true">Участники</button>
+        <button role="tab" id="tab-tournament" aria-controls="panel-tournament" aria-selected="false" tabindex="-1">Турнир</button>
+        <button role="tab" id="tab-results" aria-controls="panel-results" aria-selected="false" tabindex="-1">Результаты</button>
+        <button role="tab" id="tab-standings" aria-controls="panel-standings" aria-selected="false" tabindex="-1">Таблица</button>
+      </div>
+
+      <div class="tabpanel" id="panel-players" role="tabpanel" aria-labelledby="tab-players">
+        <div class="toolbar">
+          <label class="field"><span>Поиск по имени</span><input id="search" type="search" autocomplete="off"></label>
+          <label class="field"><span>Лига</span><select id="league"></select></label>
+          <span class="grow"></span>
+          <form id="add-form">
+            <label class="field"><span>Новый участник</span><input id="add-name" minlength="2" maxlength="24" autocomplete="off" required></label>
+            <label class="field field--skill"><span>Навык</span><input id="add-skill" type="number" inputmode="numeric" min="1" max="10" step="1" placeholder="1–10" required></label>
+            <button class="btn btn--primary" type="submit">Добавить</button>
+          </form>
+        </div>
+        <div id="players"></div>
+      </div>
+
+      <div class="tabpanel" id="panel-tournament" role="tabpanel" aria-labelledby="tab-tournament" hidden>
+        <div id="launch"></div>
+        <form class="counts" id="counts">
+          <h2>Клубы по лигам</h2>
+          <p class="note">Из каждой лиги берутся сильнейшие клубы по рейтингу FC 27. Ноль убирает лигу из розыгрыша.</p>
+          <div class="counts__fields" id="counts-fields"></div>
+          <p id="counts-total" aria-live="polite"></p>
+          <button class="btn btn--ghost" type="submit">Сохранить набор</button>
+        </form>
+        <div id="admin-schedule"></div>
+      </div>
+
+      <div class="tabpanel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" hidden>
+        <div class="toolbar">
+          <label class="field"><span>Игрок</span><select id="result-player"></select></label>
+          <label class="check"><input type="checkbox" id="only-open"> Только несыгранные</label>
+        </div>
+        <div id="results"></div>
+      </div>
+
+      <div class="tabpanel" id="panel-standings" role="tabpanel" aria-labelledby="tab-standings" hidden>
+        <div id="standings"></div>
+      </div>
+    </section>
+  </main>
+
+  <noscript><p class="notice">Для работы панели нужен JavaScript.</p></noscript>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/tournament.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

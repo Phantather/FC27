@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FC27 TOURNAMENT</title>
+  <meta name="description" content="Турнир по EA SPORTS FC 27 на PlayStation 5: регистрация, команды по навыку, расписание и таблица.">
+  <meta name="theme-color" content="#0d1012">
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <a class="skip" href="#main">К содержимому</a>
+  <header class="topbar">
+    <a class="brand" href="#home">FC27</a>
+    <nav class="nav" aria-label="Разделы">
+      <a href="#home" data-nav="home">Главная</a>
+      <a href="#register" data-nav="register">Регистрация</a>
+      <a href="#players" data-nav="players">Участники</a>
+      <a href="#table" data-nav="table">Таблица</a>
+      <a href="#matches" data-nav="matches">Матчи</a>
+    </nav>
+    <a class="topbar__admin" href="admin.html">Админ-панель</a>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <p id="notice" class="notice" role="alert" hidden></p>
+
+    <section data-view="home">
+      <div id="winners" class="winners" hidden></div>
+
+      <div class="hero" id="hero">
+        <div class="hero__copy">
+          <h1 id="title"><span>FC27</span> <span>TOURNAMENT</span></h1>
+          <p class="hero__tagline" lang="en">Play. Compete. Become Champion.</p>
+          <dl class="counters">
+            <div><dt id="count-players-label">участников</dt><dd id="count-players">–</dd></div>
+            <div><dt id="count-second-label">свободных мест</dt><dd id="count-second">–</dd></div>
+          </dl>
+        </div>
+        <div class="hero__panel" id="panel"><div class="panel panel--loading" aria-busy="true">Загружаем данные турнира…</div></div>
+      </div>
+
+      <section class="pots" aria-labelledby="pots-title">
+        <h2 id="pots-title">Клубы жеребьёвки</h2>
+        <p class="note" id="pots-note"></p>
+        <div id="pots" class="pots__grid"></div>
+      </section>
+    </section>
+
+    <section data-view="players" hidden>
+      <div class="section-head">
+        <h2>Участники</h2>
+        <label class="field field--inline"><span class="sr-only">Поиск по имени или клубу</span>
+          <input id="player-search" type="search" placeholder="Имя или клуб" autocomplete="off"></label>
+      </div>
+      <div id="players"></div>
+    </section>
+
+    <section data-view="table" hidden>
+      <div class="section-head"><h2>Турнирная таблица</h2></div>
+      <div id="standings"></div>
+    </section>
+
+    <section data-view="matches" hidden>
+      <div class="section-head">
+        <h2>Расписание матчей</h2>
+        <div class="filter" id="match-filter" role="group" aria-label="Показать матчи">
+          <button data-filter="all" aria-pressed="true">Все</button>
+          <button data-filter="open" aria-pressed="false">Несыгранные</button>
+          <button data-filter="mine" aria-pressed="false">Мои</button>
+        </div>
+      </div>
+      <div id="schedule"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Любительский турнир по EA SPORTS FC 27 на PlayStation 5. Не связан с Electronic Arts.</p>
+    <a href="admin.html">Админ-панель</a>
+  </footer>
+
+  <dialog id="draw" class="draw" aria-label="Жеребьёвка"></dialog>
+
+  <noscript><p class="notice">Для работы сайта нужен JavaScript.</p></noscript>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/tournament.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

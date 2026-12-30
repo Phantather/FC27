@@ -1,0 +1,61 @@
+/* admin.css — вход и рабочие экраны администратора. Подключается после style.css. */
+
+.login { display: grid; place-items: center; min-height: 70vh; }
+.login .panel { width: min(100%, 420px); }
+
+.status-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px;
+  padding: 28px 0 24px;
+}
+.status-bar h1 { font-size: 3rem; text-transform: uppercase; }
+.status-bar p { color: var(--muted); margin-top: 6px; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); overflow-x: auto; }
+.tabs button {
+  padding: 12px 18px; margin-bottom: -2px; background: none; border: 0; border-bottom: 4px solid transparent;
+  color: var(--muted); font: 800 1.0625rem var(--body); cursor: pointer; white-space: nowrap;
+}
+.tabs button:hover { color: var(--chalk); }
+.tabs button:focus-visible { outline-offset: -3px; }
+.tabs [aria-selected='true'] { color: var(--chalk); border-bottom-color: var(--ball); }
+.tabpanel { padding-top: 28px; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 20px; }
+.toolbar .field { width: 220px; }
+.toolbar .field--skill { width: 90px; }
+.toolbar .grow { flex: 1; }
+.toolbar form { display: flex; align-items: end; gap: 8px; }
+
+.btn--small { min-height: 38px; padding: 0 12px; font-size: .9375rem; }
+.btn--text { background: none; color: var(--danger); }
+.btn--text:hover:not(:disabled) { background: #3a1d1f; }
+
+.manage td, .manage th { vertical-align: middle; }
+.manage .actions { display: flex; gap: 6px; justify-content: flex-end; }
+.manage time { color: var(--muted); white-space: nowrap; }
+
+.launch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 40px; align-items: center; padding: 30px; background: var(--slab); border-radius: var(--radius); }
+.launch h2 { font-size: 2.5rem; }
+.launch p { color: var(--muted); margin-top: 8px; max-width: 60ch; }
+.launch .btn--primary { min-height: 64px; padding: 0 32px; font-size: 1.25rem; }
+.launch__actions { display: grid; gap: 8px; }
+#admin-schedule:not(:empty) { margin-top: 40px; }
+
+.counts { margin-top: 44px; display: grid; gap: 16px; justify-items: start; }
+.counts__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; width: 100%; }
+
+.check { display: flex; align-items: center; gap: 10px; min-height: 46px; font-weight: 600; cursor: pointer; }
+.check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--ball); margin: 0; }
+
+/* Ввод счёта: строка матча — это форма, Enter сохраняет и переводит к следующему матчу. */
+.result { display: block; }
+.result .fixture { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 270px; }
+.score-input { display: flex; align-items: center; gap: 6px; font: 900 1.75rem/1 var(--display); }
+.score-input input {
+  width: 62px; min-height: 48px; padding: 4px 0 0; text-align: center;
+  font: 900 1.875rem/1 var(--display); appearance: textfield; -moz-appearance: textfield;
+}
+.score-input input::-webkit-inner-spin-button, .score-input input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+.result.is-played .score-input input { background: var(--chalk); color: var(--ink); border-color: var(--chalk); }
+.result.is-dirty .score-input input { border-color: var(--ball); }
+.result__actions { display: flex; gap: 6px; justify-content: flex-end; }

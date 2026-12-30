@@ -1,0 +1,79 @@
+/* responsive.css — планшеты и телефоны. Подключается последним. */
+
+@media (max-width: 1080px) {
+  .result .fixture { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .result__actions { grid-column: 1 / -1; justify-content: center; }
+}
+
+@media (max-width: 900px) {
+  :root { --gutter: 20px; }
+
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 36px 0 48px; }
+  .hero h1 { font-size: clamp(3rem, 17.5vw, 11rem); }
+  .hero--after h1 { font-size: clamp(3rem, 12vw, 6rem); }
+  .pots__grid { grid-template-columns: minmax(0, 1fr); }
+  .launch { grid-template-columns: minmax(0, 1fr); }
+
+  /* Навигация — внизу, под большим пальцем. */
+  .topbar:not(.topbar--admin) .nav {
+    position: fixed; inset: auto 0 0; z-index: 10; height: auto; gap: 0;
+    justify-content: space-around; padding-bottom: env(safe-area-inset-bottom);
+    background: var(--graphite); border-top: 1px solid var(--line);
+  }
+  .topbar:not(.topbar--admin) .nav a {
+    flex: 1; justify-content: center; min-height: 56px; padding: 0 2px;
+    font-size: clamp(.75rem, 3.3vw, .9375rem);
+    border-bottom: 0;
+  }
+  .topbar:not(.topbar--admin) .nav a[aria-current] { border-top-color: var(--ball); }
+  body:has(.topbar:not(.topbar--admin)) { padding-bottom: calc(57px + env(safe-area-inset-bottom)); }
+  body:has(.topbar:not(.topbar--admin)) #toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 640px) {
+  h2 { font-size: 2.25rem; }
+  main { padding-bottom: 56px; }
+  [data-view]:not([data-view='home']) { padding-top: 28px; }
+  .footer { flex-direction: column; gap: 10px; }
+
+  .section-head { flex-direction: column; align-items: stretch; gap: 14px; }
+  .field--inline { width: 100%; }
+
+  .counters { gap: 36px; margin-top: 26px; }
+  .counters dd { font-size: 3.25rem; }
+  .panel { padding: 22px; }
+  .skill__levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .card__crest { padding: 26px; }
+
+  /* Подробная статистика скрыта: остаются игры, разница и очки. */
+  .standings .opt { display: none; }
+  .standings th, .standings td { padding-inline: 6px; }
+  .standings .place { width: 38px; }
+
+  .fixture { gap: 8px; padding: 10px; }
+  .side { flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 6px; text-align: center; align-self: start; }
+  .side--right { flex-direction: column-reverse; text-align: center; }
+  .side__text small { font-size: .8125rem; }
+  .score { min-width: 76px; }
+  .score-input { gap: 4px; }
+  .score-input input { width: 46px; padding-inline: 2px; }
+
+  .podium, .podium--shared { grid-template-columns: minmax(0, 1fr); }
+  .podium__step { order: 0 !important; padding-block: 20px 24px !important; }
+
+  .dialog__actions { flex-direction: column-reverse; }
+  .crest--l { --size: 84px; }
+  .crest--xl { --size: 124px; }
+
+  .toolbar .field, .toolbar form, .toolbar > .btn { width: 100%; }
+  .toolbar form { flex-wrap: wrap; }
+  .toolbar form .field { flex: 1 1 60%; }
+  .toolbar form .field--skill { flex: 1 1 80px; }
+  .status-bar h1 { font-size: 2.5rem; }
+
+  /* Таблица управления превращается в карточки. */
+  .manage thead { display: none; }
+  .manage tbody tr { display: grid; gap: 8px; padding: 14px 0; }
+  .manage td, .manage tbody th { padding: 0; }
+  .manage .actions { justify-content: flex-start; flex-wrap: wrap; }
+}
