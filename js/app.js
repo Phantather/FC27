@@ -3,7 +3,7 @@
  */
 (() => {
   const { $, $$, esc, plural, crest, toast, dialog, withBusy, local, randomToken, reducedMotion, render } = FC27.utils;
-  const { leagueTag, clubText, isStarted, playerMap, standingsTable, schedule, fixture, podium, emptyState } = FC27.tournament;
+  const { leagueTag, clubText, isStarted, playerMap, latestMatch, standingsTable, schedule, fixture, podium, emptyState } = FC27.tournament;
 
   const POLL_MS = 15000;
   const KEY_TOKEN = 'fc27.clientToken';
@@ -83,6 +83,7 @@
       ? `${plural(second, 'матч', 'матча', 'матчей')} осталось`
       : plural(second, 'свободное место', 'свободных места', 'свободных мест');
 
+    renderLatest();
     renderPanel();
     renderPots();
     renderWinners();
@@ -90,6 +91,13 @@
     renderMatches();
     render($('#standings'), standingsTable(state, me()?.id));
     $('[data-nav="register"]').textContent = !me() ? 'Регистрация' : phase === 'registration' ? 'Моя заявка' : 'Моя команда';
+  }
+
+  function renderLatest() {
+    const match = latestMatch(state);
+    const box = $('#latest');
+    box.hidden = !match;
+    render(box, match ? `<h2>Последний матч, тур ${match.round}</h2>${fixture(match, playerMap(state), { meId: me()?.id })}` : '');
   }
 
   function renderPanel() {

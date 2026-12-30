@@ -59,8 +59,10 @@ const TABLES = {
   MATCHES: {
     name: 'Матчи',
     key: 'Код',
-    headers: ['№', 'Тур', 'Игрок 1', 'Команда 1', 'Счёт 1', 'Счёт 2', 'Команда 2', 'Игрок 2', 'Код', 'ID 1', 'ID 2'],
-    numbers: ['№', 'Тур', 'Счёт 1', 'Счёт 2']
+    headers: ['№', 'Тур', 'Игрок 1', 'Команда 1', 'Счёт 1', 'Счёт 2', 'Команда 2', 'Игрок 2', 'Код', 'ID 1', 'ID 2', 'Сыгран'],
+    numbers: ['№', 'Тур', 'Счёт 1', 'Счёт 2'],
+    dates: ['Сыгран'],
+    optional: ['Сыгран'] // в таблицах прошлой версии колонки нет, её добавит setup()
   },
   RESULTS: {
     name: 'Итоги',
@@ -297,6 +299,7 @@ function onEdit(e) {
   const recalculate = { 'Матчи': writeResults_, 'Команды': writeStrengths_ }[name];
   if (!recalculate) return;
   withLock_(function () {
+    if (name === TABLES.MATCHES.name) stampEditedMatches_(e);
     recalculate();
     SpreadsheetApp.flush();
     bumpStateVersion_();
@@ -551,6 +554,7 @@ function readTable_(def) {
   const columns = {};
   def.headers.forEach(function (h) {
     const index = headerRow.indexOf(h);
+    if (index === -1 && (def.optional || []).indexOf(h) !== -1) return;
     if (index === -1) {
       throw apiError_('NOT_CONFIGURED', 'В листе «' + def.name + '» нет колонки ' + h + '. Запустите функцию setup().');
     }
@@ -562,7 +566,7 @@ function readTable_(def) {
     const row = { _row: i + 1 };
     let empty = true;
     def.headers.forEach(function (h) {
-      const value = values[i][columns[h] - 1];
+      const value = columns[h] ? values[i][columns[h] - 1] : '';
       row[h] = typeof value === 'string' ? value.trim() : value;
       if (row[h] !== '' && row[h] !== false) empty = false;
     });
@@ -583,6 +587,7 @@ function appendRows_(table, objects) {
   const start = sheet.getLastRow() + 1;
   ensureRows_(sheet, start + objects.length - 1);
   table.def.headers.forEach(function (h) {
+    if (!table.columns[h]) return;
     sheet.getRange(start, table.columns[h], objects.length, 1)
       .setNumberFormat(columnFormat_(table.def, h))
       .setValues(objects.map(function (o) { return [o[h]]; }));
@@ -1171,7 +1176,8 @@ function startTournament_() {
         'Игрок 2': byId[pair[1]]['Имя'],
         'Код': 'L' + number,
         'ID 1': pair[0],
-        'ID 2': pair[1]
+        'ID 2': pair[1],
+        'Сыгран': ''
       });
     });
   });
@@ -1263,7 +1269,8 @@ function buildState_() {
         p2: String(m['ID 2']),
         goals1: played ? m['Счёт 1'] : null,
         goals2: played ? m['Счёт 2'] : null,
-        played: played
+        played: played,
+        playedAt: played ? toIso_(m['Сыгран']) : ''
       };
     }),
     standings: computeStandings_(participants, matchRows)
@@ -1311,8 +1318,37 @@ function writeScore_(request, goals1, goals2) {
     return m['Код'] === request.matchId && m['ID 1'] === request.p1 && m['ID 2'] === request.p2;
   })[0];
   if (!match) throw apiError_('NOT_FOUND', 'Матч не найден: расписание изменилось. Обновите страницу.');
+  const wasPlayed = isPlayed_(match);
   updateRow_(matches, match, { 'Счёт 1': goals1, 'Счёт 2': goals2 });
+  stampMatch_(matches, match, wasPlayed);
   writeResults_();
+}
+
+/**
+ * Запоминает, когда матч стал сыгранным: по этому времени сайт находит последний матч.
+ * Исправление уже введённого счёта время не меняет, стирание счёта — убирает.
+ */
+function stampMatch_(matches, match, wasPlayed) {
+  if (!matches.columns['Сыгран']) return;
+  const played = isPlayed_(match);
+  if (played && !wasPlayed) updateRow_(matches, match, { 'Сыгран': new Date() });
+  else if (!played && match['Сыгран'] !== '') updateRow_(matches, match, { 'Сыгран': '' });
+}
+
+/** То же для счёта, вписанного прямо на листе «Матчи». */
+function stampEditedMatches_(e) {
+  const matches = readMatches_();
+  const range = e.range;
+  const scoreEdited = ['Счёт 1', 'Счёт 2'].some(function (h) {
+    return matches.columns[h] >= range.getColumn() && matches.columns[h] <= range.getLastColumn();
+  });
+  if (!scoreEdited) return;
+  matches.rows.forEach(function (match) {
+    if (match._row < range.getRow() || match._row > range.getLastRow()) return;
+    // oldValue есть, только когда в одной ячейке заменили прежнее число.
+    const wasPlayed = match['Сыгран'] !== '' || (e.oldValue !== undefined && e.oldValue !== '');
+    stampMatch_(matches, match, wasPlayed);
+  });
 }
 
 /** Пересчитывает лист «Итоги». */

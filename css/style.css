@@ -245,6 +245,8 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 .card__team { font-size: clamp(2.75rem, 5vw, 4rem); line-height: .86; overflow-wrap: anywhere; }
 .card__name { margin-top: 14px; padding-top: 12px; border-top: 2px solid rgb(255 255 255 / .35); font-size: 1.375rem; font-weight: 800; overflow-wrap: anywhere; }
 .next { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.latest { margin-top: 36px; }
+.latest h2 { font-size: 1.625rem; text-transform: none; }
 
 /* ---------- Корзины клубов ---------- */
 

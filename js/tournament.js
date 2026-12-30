@@ -34,6 +34,17 @@ FC27.tournament = (() => {
     });
   }
 
+  /**
+   * Матч, счёт которого появился последним, или null.
+   * У результатов, введённых до появления колонки «Сыгран», времени нет:
+   * они уступают остальным, а между собой сравниваются по порядку в расписании.
+   */
+  function latestMatch(state) {
+    const time = (match) => Date.parse(match.playedAt) || 0;
+    return state.matches.filter((m) => m.played)
+      .reduce((last, m) => (!last || time(m) >= time(last) ? m : last), null);
+  }
+
   /* ---------- Таблица ---------- */
 
   const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
@@ -155,5 +166,5 @@ FC27.tournament = (() => {
 
   const emptyState = (title, text) => `<div class="empty"><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
 
-  return { leagueTag, clubText, isStarted, playerMap, rounds, standingsTable, fixture, schedule, podium, emptyState };
+  return { leagueTag, clubText, isStarted, playerMap, rounds, latestMatch, standingsTable, fixture, schedule, podium, emptyState };
 })();

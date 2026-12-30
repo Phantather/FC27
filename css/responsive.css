@@ -90,6 +90,7 @@
   .counters { gap: 32px; margin-top: 18px; }
   .counters div { flex-direction: row-reverse; align-items: baseline; gap: 8px; }
   .counters dd { font-size: 2.5rem; }
+  .latest { margin-top: 20px; }
 
   .panel { padding: 20px; }
   .skill__levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
