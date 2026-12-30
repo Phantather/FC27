@@ -176,7 +176,7 @@
           из ${total}</label>
         <div class="picker__clubs">${state.allClubs.filter((c) => c.league === league).map((c) => `
           <label class="pick"><input type="checkbox" value="${esc(c.name)}" ${c.inDraw ? 'checked' : ''}>
-            ${crest(c, 's')}<span>${esc(c.name)}</span><b title="Рейтинг FC 27">${c.rating || '–'}</b></label>`).join('')}</div>
+            ${crest(c, 's')}<span>${esc(c.name)}</span><b title="Рейтинг FC 27: ${c.rating || 'не указан'}"></b></label>`).join('')}</div>
       </fieldset>`).join(''));
     renderClubsTotal();
   }
@@ -184,7 +184,26 @@
   const pickedClubs = () => $$('#clubs-fields .pick input:checked').map((box) =>
     ({ league: box.closest('fieldset').dataset.league, name: box.value }));
 
+  /**
+   * Сила от 1 до 10 для текущих галочек, ещё до сохранения. Формула та же, что
+   * в applyStrength_ (Code.gs); allClubs приходит от сильных к слабым.
+   * У неотмеченного клуба показана сила, которую он получит, если его добавить.
+   */
+  function renderStrengths() {
+    const picks = new Map($$('#clubs-fields .pick').map((label) =>
+      [`${label.closest('fieldset').dataset.league}|${$('input', label).value}`, label]));
+    const total = pickedClubs().length;
+    let position = 0;
+    state.allClubs.forEach((club) => {
+      const label = picks.get(`${club.league}|${club.name}`);
+      const { checked } = $('input', label);
+      $('b', label).textContent = 10 - Math.floor(position * 10 / (checked ? total : total + 1));
+      if (checked) position += 1;
+    });
+  }
+
   function renderClubsTotal() {
+    renderStrengths();
     $$('#clubs-fields fieldset').forEach((group) => {
       const field = $('[data-top]', group);
       if (field !== document.activeElement) field.value = $$('.pick input:checked', group).length;
