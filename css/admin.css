@@ -21,8 +21,8 @@
 .tabpanel { padding-top: 28px; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 20px; }
-.toolbar .field { width: 220px; }
-.toolbar .field--skill { width: 90px; }
+.toolbar .field { width: 13.75rem; }
+.toolbar .field--skill { width: 5.75rem; }
 .toolbar .grow { flex: 1; }
 .toolbar form { display: flex; align-items: end; gap: 8px; }
 
@@ -42,14 +42,14 @@
 #admin-schedule:not(:empty) { margin-top: 40px; }
 
 .clubs { margin-top: 44px; display: grid; gap: 16px; }
-.clubs__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 32px 28px; align-items: start; margin-top: 8px; }
+.clubs__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr)); gap: 32px 28px; align-items: start; margin-top: 8px; }
 .picker { min-width: 0; margin: 0; padding: 0; border: 0; }
 .picker legend { width: 100%; padding: 0 0 8px; border-bottom: 3px solid var(--league-line); font: 900 1.625rem/1 var(--display); }
 .picker__top { display: flex; align-items: center; gap: 10px; padding: 12px 0; color: var(--muted); }
-.picker__top input { width: 72px; min-height: 40px; }
+.picker__top input { width: 4.5rem; min-height: 40px; }
 .pick { display: flex; align-items: center; gap: 12px; padding: 5px 8px; border-radius: var(--radius); cursor: pointer; }
 .pick:hover { background: var(--graphite); }
-.pick input { width: 22px; min-height: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--ball); }
+.pick input { width: 1.375rem; min-height: 1.375rem; height: 1.375rem; margin: 0; flex: none; accent-color: var(--ball); }
 .pick span:not(.crest) { flex: 1; min-width: 0; }
 .pick b { font: 900 1.25rem/1 var(--display); }
 .pick:not(:has(:checked)) :is(.crest, b, span) { opacity: .55; }
@@ -59,14 +59,14 @@
 }
 
 .check { display: flex; align-items: center; gap: 10px; min-height: 46px; font-weight: 600; cursor: pointer; }
-.check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--ball); margin: 0; }
+.check input { width: 1.375rem; min-height: 1.375rem; height: 1.375rem; accent-color: var(--ball); margin: 0; }
 
 /* Ввод счёта: строка матча — это форма, Enter сохраняет и переводит к следующему матчу. */
 .result { display: block; }
-.result .fixture { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 270px; }
+.result .fixture { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 17rem; }
 .score-input { display: flex; align-items: center; gap: 6px; font: 900 1.75rem/1 var(--display); }
 .score-input input {
-  width: 62px; min-height: 48px; padding: 4px 0 0; text-align: center;
+  width: 3.875rem; min-height: 48px; padding: 4px 0 0; text-align: center;
   font: 900 1.875rem/1 var(--display); appearance: textfield; -moz-appearance: textfield;
 }
 .score-input input::-webkit-inner-spin-button, .score-input input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }

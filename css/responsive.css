@@ -1,28 +1,71 @@
-/* responsive.css — планшеты и телефоны. Подключается последним. */
+/*
+ * responsive.css — подключается последним.
+ *
+ *   ≥ 1800 px      большие мониторы и телевизор: всё крупнее
+ *   ≤ 1080 px      планшеты: таблица управления превращается в карточки
+ *   ≤ 900 px       один столбец, меню внизу
+ *   ≤ 640 px       телефоны
+ *   телефон боком  меню возвращается наверх, экран делится на две колонки
+ *   палец          кнопки не ниже 44 px
+ */
+
+/* ---------- Большие экраны ---------- */
+
+/* Размеры заданы в rem, поэтому достаточно увеличить базовый кегль. */
+@media (min-width: 1800px) { html { font-size: 118%; } }
+@media (min-width: 2400px) { html { font-size: 150%; } }
+
+/* ---------- Строка матча: зависит от ширины своего блока, а не экрана ---------- */
+
+@container (max-width: 560px) {
+  .fixture { gap: 8px; padding: 10px; }
+  .side { flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 6px; text-align: center; align-self: start; }
+  .side--right { flex-direction: column-reverse; text-align: center; }
+  .side__text small { font-size: .8125rem; }
+  .score { min-width: 76px; }
+}
+
+/* ---------- Планшеты ---------- */
 
 @media (max-width: 1080px) {
   .result .fixture { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .result__actions { grid-column: 1 / -1; justify-content: center; }
+
+  .manage, .manage tbody { display: block; }
+  .manage thead { display: none; }
+  .manage tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 12px; }
+  .manage tbody tr {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px;
+    background: var(--graphite); border: 0; border-radius: var(--radius);
+  }
+  .manage td, .manage tbody th { padding: 0; overflow-wrap: anywhere; }
+  .manage td:empty { display: none; }
+  .manage tbody th { font-size: 1.1875rem; }
+  .manage td:last-child { margin-top: auto; padding-top: 6px; }
+  .manage .actions { justify-content: flex-start; flex-wrap: wrap; }
 }
 
-@media (max-width: 900px) {
-  :root { --gutter: 20px; }
+/* ---------- Один столбец ---------- */
 
-  .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 36px 0 48px; }
+@media (max-width: 900px) {
+  :root { --gutter: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 36px 0 48px; }
   .hero h1 { font-size: clamp(3rem, 17.5vw, 11rem); }
   .hero--after h1 { font-size: clamp(3rem, 12vw, 6rem); }
-  .pots__grid { grid-template-columns: minmax(0, 1fr); }
   .launch { grid-template-columns: minmax(0, 1fr); }
+}
 
-  /* Навигация — внизу, под большим пальцем. */
+/* Меню внизу, под большим пальцем. На телефоне боком оно остаётся наверху. */
+@media (max-width: 900px) and (min-height: 481px), (max-width: 559px) {
   .topbar:not(.topbar--admin) .nav {
     position: fixed; inset: auto 0 0; z-index: 10; height: auto; gap: 0;
-    justify-content: space-around; padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 4px env(safe-area-inset-bottom);
     background: var(--graphite); border-top: 1px solid var(--line);
   }
   .topbar:not(.topbar--admin) .nav a {
-    flex: 1; justify-content: center; min-height: 56px; padding: 0 2px;
-    font-size: clamp(.75rem, 3.3vw, .9375rem);
+    flex: 1 1 auto; justify-content: center; min-height: 56px; padding: 0 3px;
+    font-size: clamp(.75rem, 3.3vw, 1rem);
     border-bottom: 0;
   }
   .topbar:not(.topbar--admin) .nav a[aria-current] { border-top-color: var(--ball); }
@@ -30,50 +73,120 @@
   body:has(.topbar:not(.topbar--admin)) #toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 
+/* ---------- Телефоны ---------- */
+
 @media (max-width: 640px) {
   h2 { font-size: 2.25rem; }
   main { padding-bottom: 56px; }
   [data-view]:not([data-view='home']) { padding-top: 28px; }
-  .footer { flex-direction: column; gap: 10px; }
+  .footer { flex-direction: column; align-items: flex-start; gap: 10px; }
 
   .section-head { flex-direction: column; align-items: stretch; gap: 14px; }
   .field--inline { width: 100%; }
 
-  .counters { gap: 36px; margin-top: 26px; }
-  .counters dd { font-size: 3.25rem; }
-  .panel { padding: 22px; }
+  /* Первый экран компактнее, чтобы форма была видна сразу. */
+  .hero { gap: 24px; padding-top: 24px; }
+  .hero__tagline { margin-top: 14px; font-size: clamp(1rem, 4.6vw, 1.25rem); }
+  .counters { gap: 32px; margin-top: 18px; }
+  .counters div { flex-direction: row-reverse; align-items: baseline; gap: 8px; }
+  .counters dd { font-size: 2.5rem; }
+
+  .panel { padding: 20px; }
   .skill__levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .card__crest { padding: 26px; }
+  .card__crest { padding: 24px; }
+  .crest--l { --size: 5.25rem; }
+  .crest--xl { --size: 7.75rem; }
+
+  .player { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; }
+  .player > :first-child { grid-row: 1 / span 2; }
+  .player .league { grid-column: 2; font-size: .9375rem; }
 
   /* Подробная статистика скрыта: остаются игры, разница и очки. */
   .standings .opt { display: none; }
   .standings th, .standings td { padding-inline: 6px; }
   .standings .place { width: 38px; }
+  .standings .who { gap: 10px; }
 
-  .fixture { gap: 8px; padding: 10px; }
-  .side { flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 6px; text-align: center; align-self: start; }
-  .side--right { flex-direction: column-reverse; text-align: center; }
-  .side__text small { font-size: .8125rem; }
-  .score { min-width: 76px; }
-  .score-input { gap: 4px; }
-  .score-input input { width: 46px; padding-inline: 2px; }
+  /* Чемпион крупно, остальные призёры строками. */
+  .winners { padding-top: 32px; }
+  .podium, .podium--shared { grid-template-columns: minmax(0, 1fr); margin-top: 24px; }
+  .podium__step { order: 0 !important; padding: 20px !important; }
+  .podium__step--1 .podium__name { font-size: clamp(2.25rem, 11vw, 3.25rem); }
+  :is(.podium__step--2, .podium__step--3, .podium--shared .podium__step) {
+    grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; align-items: center;
+    column-gap: 14px; row-gap: 2px; padding: 14px !important; text-align: left; border-top-width: 6px;
+  }
+  :is(.podium__step--2, .podium__step--3, .podium--shared .podium__step) > * { grid-column: 2; margin: 0; }
+  :is(.podium__step--2, .podium__step--3, .podium--shared .podium__step) .crest { --size: 4rem; grid-column: 1; grid-row: 1 / span 4; }
+  :is(.podium__step--2, .podium__step--3, .podium--shared .podium__step) .podium__medal { grid-column: 3; grid-row: 1 / span 4; font-size: 2.25rem; }
+  :is(.podium__step--2, .podium__step--3, .podium--shared .podium__step) .podium__name { font-size: 1.75rem; }
 
-  .podium, .podium--shared { grid-template-columns: minmax(0, 1fr); }
-  .podium__step { order: 0 !important; padding-block: 20px 24px !important; }
-
+  .dialog { padding: 20px; }
+  .dialog h2 { font-size: 1.875rem; overflow-wrap: anywhere; }
   .dialog__actions { flex-direction: column-reverse; }
-  .crest--l { --size: 84px; }
-  .crest--xl { --size: 124px; }
 
+  /* Админ-панель */
+  .status-bar { padding: 20px 0 16px; }
+  .status-bar h1 { font-size: 2.25rem; }
+  .tabs { justify-content: space-between; gap: 0; }
+  .tabs button { padding: 14px 4px; font-size: clamp(.8125rem, 3.8vw, 1.0625rem); }
+  .tabpanel { padding-top: 20px; }
   .toolbar .field, .toolbar form, .toolbar > .btn { width: 100%; }
   .toolbar form { flex-wrap: wrap; }
   .toolbar form .field { flex: 1 1 60%; }
   .toolbar form .field--skill { flex: 1 1 80px; }
-  .status-bar h1 { font-size: 2.5rem; }
+  .toolbar form .btn { flex: 1 1 100%; }
+  .launch { padding: 20px; }
+  .launch h2 { font-size: 2.125rem; }
+  .score-input { gap: 4px; }
+  .score-input input { width: 46px; padding-inline: 2px; }
+  .clubs__save .btn { width: 100%; }
+}
 
-  /* Таблица управления превращается в карточки. */
-  .manage thead { display: none; }
-  .manage tbody tr { display: grid; gap: 8px; padding: 14px 0; }
-  .manage td, .manage tbody th { padding: 0; }
-  .manage .actions { justify-content: flex-start; flex-wrap: wrap; }
+/* ---------- Телефон боком ---------- */
+
+@media (min-width: 560px) and (max-height: 480px) and (orientation: landscape) {
+  .topbar { height: 48px; gap: 20px; }
+  .topbar .nav { gap: clamp(12px, 2.4vw, 24px); }
+  .topbar .nav a, .topbar__admin { font-size: .9375rem; }
+  .brand { font-size: 1.5rem; }
+  [data-view]:not([data-view='home']) { padding-top: 20px; }
+
+  .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; padding: 20px 0 32px; }
+  .hero h1, .hero--after h1 { font-size: clamp(3rem, 9.4vw, 5.5rem); }
+  .hero__tagline { margin-top: 12px; font-size: 1.0625rem; }
+  .counters { margin-top: 16px; }
+  .counters dd { font-size: 2.5rem; }
+  .panel { padding: 18px; gap: 12px; }
+  .skill__levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .skill__levels span { height: 44px; }
+
+  /* Жеребьёвка целиком помещается в низкий экран. */
+  .draw { padding: 12px 24px; }
+  .draw__stage { gap: 12px; }
+  .draw__title { font-size: 1.75rem; }
+  .reel { padding: 18px 0; }
+  .reel__item { padding: 14px; }
+  .draw__result { gap: 12px; width: min(100%, 620px); }
+  .draw__result .card { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .draw__result .card__crest { padding: 24px; height: 100%; }
+  .dialog { width: min(600px, calc(100vw - 32px)); padding: 18px 22px; }
+  .dialog form { gap: 12px; }
+  .status-bar { padding: 14px 0 8px; }
+  .status-bar h1 { font-size: 2rem; }
+}
+
+/* Узкий телефон боком: ссылка на админ-панель остаётся в подвале. */
+@media (min-width: 560px) and (max-width: 700px) and (max-height: 480px) {
+  .topbar:not(.topbar--admin) .topbar__admin { display: none; }
+}
+
+/* ---------- Управление пальцем ---------- */
+
+@media (pointer: coarse) {
+  .btn--small, .filter button { min-height: 44px; }
+  .topbar a.topbar__admin { height: 100%; }
+  .footer a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pick { min-height: 48px; }
+  .picker__top input { min-height: 44px; }
 }

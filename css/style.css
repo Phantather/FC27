@@ -18,8 +18,8 @@
 
   --display: 'Sofia Sans Extra Condensed', 'Arial Narrow', Impact, sans-serif;
   --body: 'Sofia Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --page: 1240px;
-  --gutter: 32px;
+  --page: 77.5rem;
+  --gutter: max(32px, env(safe-area-inset-left), env(safe-area-inset-right));
   --radius: 6px;
 }
 
@@ -71,7 +71,7 @@ main:focus { outline: none; }
 .topbar {
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; gap: 36px;
-  padding: 0 var(--gutter); height: 60px;
+  padding: 0 var(--gutter); height: 3.75rem;
   background: var(--ink);
   border-bottom: 1px solid var(--line);
 }
@@ -92,10 +92,14 @@ main:focus { outline: none; }
 main { flex: 1; width: 100%; max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter) 88px; }
 [data-view]:not([data-view='home']) { padding-top: 48px; }
 
+/* Имя может быть из 24 букв без пробелов: переносим, а не растягиваем страницу. */
+p, .toast { overflow-wrap: anywhere; }
+
 .footer {
   display: flex; justify-content: space-between; gap: 24px;
   padding: 24px var(--gutter); border-top: 1px solid var(--line);
   color: var(--muted); font-size: .9375rem;
+  align-items: center;
 }
 
 .section-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
@@ -169,7 +173,7 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 
 /* Навык участника до выдачи команд. */
 .level {
-  flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding-top: 2px;
+  flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; padding-top: 2px;
   background: var(--slab); border-radius: 8px; font: 900 1.75rem/1 var(--display);
 }
 
@@ -177,15 +181,15 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 
 /* Светлая плашка: тёмные эмблемы на чёрном фоне иначе не видны. */
 .crest {
-  --size: 48px;
+  --size: 3rem;
   flex: none; display: inline-grid; place-items: center;
   width: var(--size); height: var(--size); padding: calc(var(--size) * .1);
   background: var(--chalk); border-radius: calc(var(--size) * .16);
 }
 .crest img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
-.crest--s { --size: 36px; }
-.crest--l { --size: 104px; }
-.crest--xl { --size: 148px; }
+.crest--s { --size: 2.25rem; }
+.crest--l { --size: 6.5rem; }
+.crest--xl { --size: 9.25rem; }
 .crest--fallback {
   background: url('../assets/logos/placeholder.svg') center / contain no-repeat;
   color: var(--chalk); font: 900 calc(var(--size) * .36)/1 var(--display);
@@ -240,22 +244,22 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 .card__league { font-weight: 800; }
 .card__team { font-size: clamp(2.75rem, 5vw, 4rem); line-height: .86; overflow-wrap: anywhere; }
 .card__name { margin-top: 14px; padding-top: 12px; border-top: 2px solid rgb(255 255 255 / .35); font-size: 1.375rem; font-weight: 800; overflow-wrap: anywhere; }
-.next { display: grid; gap: 10px; }
+.next { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 
 /* ---------- Корзины клубов ---------- */
 
 .pots { padding-top: 40px; }
-.pots__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 48px; margin-top: 28px; }
+.pots__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 36px 48px; margin-top: 28px; }
 .pot h3 { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 3px solid var(--league-line); }
 .pot h3 span { color: var(--muted); font: 400 1rem var(--body); }
-.pot ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.pot ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: 8px; }
 .pot li { display: grid; justify-items: center; gap: 4px; transition: opacity .25s; }
 .pot li b { font: 900 1.375rem/1 var(--display); }
 .pot li.is-dim { opacity: .22; filter: grayscale(1); }
 
 /* ---------- Участники ---------- */
 
-.players { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 10px; }
+.players { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22.5rem), 1fr)); gap: 10px; }
 .player {
   display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px;
   background: var(--graphite); border-radius: var(--radius);
@@ -292,8 +296,9 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 
 /* ---------- Матчи ---------- */
 
-.rounds { display: grid; gap: 40px; }
-.round { display: grid; gap: 8px; }
+.rounds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.round { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.round, .next { container-type: inline-size; }
 .round h3 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 2rem; }
 .round h3 span { font: 400 1rem var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
 .fixture {
@@ -314,7 +319,7 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 }
 .score i { font-style: normal; padding: 0 6px; }
 .score--pending { background: var(--slab); color: var(--muted); }
-.bye { padding: 8px 16px; color: var(--muted); }
+.bye { overflow-wrap: anywhere; padding: 8px 16px; color: var(--muted); }
 .bye b { color: var(--chalk); margin-right: 6px; }
 
 /* ---------- Победители ---------- */
@@ -326,7 +331,7 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
   gap: 12px; max-width: 980px; margin: 40px auto 0;
 }
 /* Место разделили несколько игроков: ровный ряд карточек вместо ступеней. */
-.podium--shared { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: stretch; }
+.podium--shared { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: stretch; }
 .podium--shared .podium__step { order: 0; padding-block: 22px 28px; align-content: start; }
 .podium__step {
   --metal: var(--gold);
@@ -340,8 +345,9 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 .podium__medal { font-size: 2.75rem; line-height: 1.1; }
 .podium__step--1 .podium__medal { font-size: 4rem; }
 .podium__title { margin-top: 14px; color: var(--metal); font-weight: 800; }
-.podium__name { font: 900 2.5rem/.95 var(--display); overflow-wrap: anywhere; }
-.podium__step--1 .podium__name { font-size: 3.75rem; }
+.podium__name { font: 900 clamp(1.75rem, 3.6vw, 2.5rem)/.95 var(--display); overflow-wrap: anywhere; }
+.podium__step--1 .podium__name { font-size: clamp(2.25rem, 5.4vw, 3.75rem); }
+.podium--shared .podium__name { font-size: 1.75rem; }
 .podium__points { color: var(--muted); }
 .hero--after h1 { font-size: clamp(3.5rem, 8vw, 6.5rem); }
 .confetti { position: absolute; inset: 0; pointer-events: none; }
