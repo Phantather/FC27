@@ -800,8 +800,8 @@ function clubKey_(league, name) {
 
 /**
  * Все клубы листа «Команды» от сильных к слабым, без дублей.
- * Сила считается при чтении и только среди клубов в розыгрыше: если рейтинг выше
- * у i клубов из N, сила равна 10 − floor(i × 10 / N). Равный рейтинг даёт равную силу.
+ * Сила считается при чтении по рейтингу FC 27: у лучшего клуба в розыгрыше 10,
+ * каждый пункт рейтинга ниже отнимает 1, меньше 1 не бывает.
  */
 function readClubs_() {
   const knownOrder = {};
@@ -835,9 +835,9 @@ function readClubs_() {
 
 function applyStrength_(clubs) {
   const inDraw = clubs.filter(function (club) { return club.inDraw; });
+  const top = Math.max.apply(null, inDraw.map(function (club) { return club.rating; }));
   clubs.forEach(function (club) {
-    const stronger = inDraw.filter(function (other) { return other.rating > club.rating; }).length;
-    club.strength = club.inDraw ? 10 - Math.floor(stronger * 10 / inDraw.length) : null;
+    club.strength = club.inDraw ? Math.max(1, 10 - Math.round(top - club.rating)) : null;
   });
 }
 
@@ -1009,9 +1009,9 @@ function selectFromMenu_(perLeague) {
  *
  * Для каждого потолка суммы от 20 вниз игроки по очереди, начиная с самого слабого,
  * берут сильнейший свободный клуб, с которым сумма не превышает потолок.
- * Выбирается раздача с наименьшим разрывом между лучшей и худшей суммой,
- * а среди одинаковых по разрыву — с самым высоким потолком, то есть с самыми
- * сильными клубами.
+ * Выбирается раздача, где самая низкая сумма как можно выше, а среди таких —
+ * с наименьшим разрывом между лучшей и худшей суммой. Поэтому клубы берутся
+ * с верха списка, и слабые не выдаются ради чуть меньшего разрыва.
  *
  * Участник с меньшим навыком никогда не получит клуб слабее, чем участник с большим.
  * Порядок регистрации не важен: при равном навыке и равной силе решает случай.
@@ -1020,12 +1020,16 @@ function selectFromMenu_(perLeague) {
  */
 function drawTeams_(players, clubs) {
   const ranked = shuffle_(players).sort(function (a, b) { return a.skill - b.skill; });
-  const strongest = shuffle_(clubs).sort(function (a, b) { return b.strength - a.strength; });
+  const strongest = shuffle_(clubs).sort(function (a, b) {
+    return b.strength - a.strength || b.rating - a.rating || 0;
+  });
 
   let best = null;
   for (let cap = 20; cap >= 2; cap--) {
     const option = drawWithCap_(ranked, strongest, cap);
-    if (option && (!best || option.gap < best.gap)) best = option;
+    if (option && (!best || option.low > best.low || (option.low === best.low && option.gap < best.gap))) {
+      best = option;
+    }
   }
 
   const result = {};
@@ -1048,7 +1052,7 @@ function drawWithCap_(ranked, strongest, cap) {
     high = Math.max(high, total);
     picked.push(strongest[next++]);
   }
-  return { clubs: picked, gap: high - low };
+  return { clubs: picked, low: low, gap: high - low };
 }
 
 /* ==================================================================== */
