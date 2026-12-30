@@ -14,7 +14,6 @@
   let busy = false; // идёт регистрация или показ жеребьёвки: фоновые ответы не перерисовывают страницу
   let matchFilter = 'all';
   let celebrated = false;
-  let pickedSkill = null; // выбранный в форме навык: подсвечивает клубы подходящей силы
 
   /* ---------- Данные ---------- */
 
@@ -113,7 +112,7 @@
     } else {
       html = `<form class="panel" id="register-form">
         <h2>Регистрация</h2>
-        <p>Честно оцените свой навык: его увидят все. Чем он ниже, тем сильнее клуб. Команды выпадут при запуске турнира.</p>
+        <p>Честно оцените свой навык: его увидят все. При запуске турнира клубы уравняют силы: чем ниже навык, тем сильнее клуб.</p>
         <label class="field"><span>Игровое имя</span>
           <input id="name" name="name" minlength="2" maxlength="24" autocomplete="nickname" placeholder="Например, Akula_77" required aria-describedby="form-error"></label>
         <fieldset class="skill">
@@ -122,12 +121,11 @@
             `<label><input type="radio" name="skill" value="${i + 1}" required><span>${i + 1}</span></label>`).join('')}</div>
           <div class="skill__ends"><span>1, новичок</span><span>10, профи</span></div>
         </fieldset>
-        <p id="skill-hint" aria-live="polite">Выберите число от 1 до 10.</p>
         <p class="field-error" id="form-error" role="alert"></p>
         <button class="btn btn--primary btn--wide" type="submit">Участвовать</button>
       </form>`;
     }
-    if (render($('#panel'), html)) pickedSkill = null;
+    render($('#panel'), html);
   }
 
   const playerCard = ({ name, skill, team }) => `
@@ -138,7 +136,7 @@
         <h2 class="card__team">${esc(team.name)}</h2>
         ${team.inGame ? `<p>В FC 27 клуб называется ${esc(team.inGame)}</p>` : ''}
         <p class="card__name">${esc(name)}</p>
-        <p>Навык ${skill}, сила клуба ${team.strength} из 10</p>
+        <p>Навык ${skill} + сила клуба ${team.strength} = ${skill + team.strength}</p>
       </div>
     </article>`;
 
@@ -154,19 +152,12 @@
       <p class="note">Соперник: ${esc(rival.name)}, ${esc(clubText(rival.team))}. Осталось сыграть: ${left.length}.</p></div>`;
   }
 
-  /**
-   * До запуска все клубы розыгрыша яркие, а выбранный в форме навык подсвечивает
-   * подходящую силу. После запуска яркими остаются клубы, доставшиеся участникам.
-   */
+  /** После запуска яркими остаются только клубы, доставшиеся участникам. */
   function renderPots() {
     const { clubs, leagues, participants } = state;
     const started = isStarted(state);
     const owned = new Set(participants.filter((p) => p.team).map((p) => `${p.team.league}|${p.team.name}`));
-    const wanted = pickedSkill ? 11 - pickedSkill : null;
-    // Если клубов ровно такой силы нет, подсвечиваются ближайшие.
-    const gap = wanted ? Math.min(...clubs.map((c) => Math.abs(c.strength - wanted))) : 0;
-    const isDim = (c) => started ? !owned.has(`${c.league}|${c.name}`)
-      : wanted !== null && Math.abs(c.strength - wanted) !== gap;
+    const isDim = (c) => started && !owned.has(`${c.league}|${c.name}`);
 
     $('#pots-note').textContent = started
       ? 'Яркие клубы достались участникам, тусклые никому не выпали.'
@@ -225,8 +216,9 @@
       html = `<ul class="players">${list.map((p) => `
         <li class="player ${p.id === me()?.id ? 'is-me' : ''}" data-league="${esc(p.team?.league || '')}">
           ${p.team ? crest(p.team, 'm') : `<span class="level" aria-hidden="true">${p.skill ?? '?'}</span>`}
-          <span class="player__text"><b>${esc(p.name)}</b><span>${p.team ? `${esc(clubText(p.team))}, сила ${p.team.strength}` : ''}</span>
-            <span>${p.skill ? `Навык ${p.skill}` : 'Навык не указан'}</span></span>
+          <span class="player__text"><b>${esc(p.name)}</b><span>${p.team ? esc(clubText(p.team)) : ''}</span>
+            <span>${p.team ? `Навык ${p.skill} + сила ${p.team.strength} = ${p.skill + p.team.strength}`
+              : p.skill ? `Навык ${p.skill}` : 'Навык не указан'}</span></span>
           ${p.team ? leagueTag(p.team) : ''}
         </li>`).join('')}</ul>`;
     }
@@ -381,12 +373,6 @@
   $('#panel').addEventListener('submit', (event) => {
     event.preventDefault();
     register(event.target);
-  });
-  $('#panel').addEventListener('change', (event) => {
-    if (event.target.name !== 'skill') return;
-    pickedSkill = Number(event.target.value);
-    $('#skill-hint').textContent = `Навык ${pickedSkill}: вам выпадет клуб силы ${11 - pickedSkill} из 10 или близкой.`;
-    renderPots();
   });
   $('#panel').addEventListener('click', (event) => {
     const button = event.target.closest('[data-action="retry"]');

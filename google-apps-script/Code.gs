@@ -931,32 +931,50 @@ function selectFromMenu_(perLeague) {
 /* ---------- Выдача команд ---------- */
 
 /**
- * Чем ниже навык, тем сильнее клуб: нужная сила = 11 − навык.
- * Сначала раздаются точные совпадения, потом ближайшие. Затем отобранные клубы
- * раскладываются по порядку: участник с меньшим навыком никогда не получит клуб
- * слабее, чем участник с большим. Порядок регистрации не важен.
+ * Уравнивает игроков по сумме «навык + сила клуба».
+ *
+ * Для каждого потолка суммы от 20 вниз игроки по очереди, начиная с самого слабого,
+ * берут сильнейший свободный клуб, с которым сумма не превышает потолок.
+ * Выбирается раздача с наименьшим разрывом между лучшей и худшей суммой,
+ * а среди одинаковых по разрыву — с самым высоким потолком, то есть с самыми
+ * сильными клубами.
+ *
+ * Участник с меньшим навыком никогда не получит клуб слабее, чем участник с большим.
+ * Порядок регистрации не важен: при равном навыке и равной силе решает случай.
  *
  * players: [{ id, skill }], clubs — клубы в розыгрыше. Возвращает { id: club }.
  */
 function drawTeams_(players, clubs) {
-  const free = shuffle_(clubs);
-  const taken = [];
-  let waiting = shuffle_(players);
-  for (let gap = 0; gap < 10; gap++) {
-    waiting = waiting.filter(function (player) {
-      const index = free.findIndex(function (club) { return Math.abs(club.strength - (11 - player.skill)) === gap; });
-      if (index === -1) return true;
-      taken.push(free.splice(index, 1)[0]);
-      return false;
-    });
+  const ranked = shuffle_(players).sort(function (a, b) { return a.skill - b.skill; });
+  const strongest = shuffle_(clubs).sort(function (a, b) { return b.strength - a.strength; });
+
+  let best = null;
+  for (let cap = 20; cap >= 2; cap--) {
+    const option = drawWithCap_(ranked, strongest, cap);
+    if (option && (!best || option.gap < best.gap)) best = option;
   }
-  taken.sort(function (a, b) { return b.strength - a.strength; });
 
   const result = {};
-  shuffle_(players).sort(function (a, b) { return a.skill - b.skill; }).forEach(function (player, index) {
-    result[player.id] = taken[index];
-  });
+  ranked.forEach(function (player, index) { result[player.id] = best.clubs[index]; });
   return result;
+}
+
+/** Раздача, в которой сумма каждого не больше cap, или null, если клубов не хватает. */
+function drawWithCap_(ranked, strongest, cap) {
+  const picked = [];
+  let next = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  for (let i = 0; i < ranked.length; i++) {
+    // Клуб, слишком сильный для этого игрока, не подойдёт и следующим: их навык не ниже.
+    while (next < strongest.length && ranked[i].skill + strongest[next].strength > cap) next++;
+    if (next === strongest.length) return null;
+    const total = ranked[i].skill + strongest[next].strength;
+    low = Math.min(low, total);
+    high = Math.max(high, total);
+    picked.push(strongest[next++]);
+  }
+  return { clubs: picked, gap: high - low };
 }
 
 /* ==================================================================== */

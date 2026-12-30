@@ -116,7 +116,7 @@
         <th scope="row"><b>${esc(p.name)}</b></th>
         <td>${p.skill ? `Навык ${p.skill}` : 'Навык не указан'}</td>
         ${started ? `<td><span class="who">${crest(p.team, 's')}<span class="who__text">${esc(clubText(p.team) || 'Нет команды')}
-          ${p.team ? `<small>Сила ${p.team.strength}</small>` : ''}</span></span></td>
+          ${p.team ? `<small>Сила ${p.team.strength}, вместе с навыком ${p.skill + p.team.strength}</small>` : ''}</span></span></td>
         <td>${p.team ? leagueTag(p.team) : ''}</td>` : ''}
         <td><time datetime="${esc(p.registeredAt)}">${esc(formatDate(p.registeredAt))}</time></td>
         <td><div class="actions">
@@ -150,7 +150,7 @@
     if (!isStarted(state)) {
       const text = n < minPlayers ? `Чтобы запустить турнир, нужно ещё участников: ${minPlayers - n}.`
         : `${n} ${plural(n, 'участник', 'участника', 'участников')}, ${total} ${plural(total, 'матч', 'матча', 'матчей')}, ` +
-          `${rounds} ${plural(rounds, 'тур', 'тура', 'туров')}. Команды выпадут в момент запуска: чем ниже навык, тем сильнее клуб.` +
+          `${rounds} ${plural(rounds, 'тур', 'тура', 'туров')}. Команды выпадут в момент запуска так, чтобы сумма навыка и силы клуба у всех была близкой и как можно выше.` +
           (n % 2 ? ' В каждом туре один игрок отдыхает.' : '');
       intro = `<div class="launch"><div><h2>Турнир не создан</h2><p>${text}</p></div>
         <div class="launch__actions"><button class="btn btn--primary" data-do="start" ${n < minPlayers ? 'disabled' : ''}>СОЗДАТЬ ТУРНИР</button>${erase}</div></div>`;
