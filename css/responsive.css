@@ -68,6 +68,8 @@
     font-size: clamp(.75rem, 3.3vw, 1rem);
     border-bottom: 0;
   }
+  .nav__long { display: none; }
+  .nav__short { display: inline; }
   .topbar:not(.topbar--admin) .nav a[aria-current] { border-top-color: var(--ball); }
   body:has(.topbar:not(.topbar--admin)) { padding-bottom: calc(57px + env(safe-area-inset-bottom)); }
   body:has(.topbar:not(.topbar--admin)) #toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }

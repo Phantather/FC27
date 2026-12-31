@@ -296,6 +296,29 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
 .who__text b { overflow-wrap: anywhere; }
 .who__text small { color: var(--muted); }
 
+/* Черта под последним местом, которое выходит в плей-офф. */
+.standings tbody tr.is-cutoff { border-bottom: 2px dashed var(--ball); }
+
+/* ---------- Лига чемпионов ---------- */
+
+.nav__short { display: none; }
+.cup-matches { margin-top: 56px; }
+
+.stage + .stage { margin-top: 48px; }
+.stage > h3 { font-size: 2rem; margin-bottom: 12px; }
+.bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(16rem, 1fr); gap: 28px; overflow-x: auto; padding-bottom: 6px; }
+.bracket__stage { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bracket__stage h3 { color: var(--muted); }
+.bracket__ties { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 16px; }
+.tie { background: var(--graphite); border-radius: var(--radius); }
+.tie__side { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--radius); }
+.tie__side + .tie__side { border-top: 1px solid var(--line); }
+.tie__side .who__text { flex: 1; }
+.tie__side.is-winner b { color: var(--ball); }
+.tie__side.is-pending b { color: var(--muted); font-weight: 400; }
+.tie__goals { font: 900 1.875rem/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tie__goals small { margin-left: 6px; font-size: 1.25rem; color: var(--muted); }
+
 /* ---------- Матчи ---------- */
 
 .rounds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
@@ -320,6 +343,7 @@ input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var
   font: 900 1.875rem/1 var(--display); font-variant-numeric: tabular-nums;
 }
 .score i { font-style: normal; padding: 0 6px; }
+.score small { display: block; margin-top: 2px; font: 600 .8125rem/1.2 var(--body); }
 .score--pending { background: var(--slab); color: var(--muted); }
 .bye { overflow-wrap: anywhere; padding: 8px 16px; color: var(--muted); }
 .bye b { color: var(--chalk); margin-right: 6px; }

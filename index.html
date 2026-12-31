@@ -23,6 +23,7 @@
       <a href="#players" data-nav="players">Участники</a>
       <a href="#table" data-nav="table">Таблица</a>
       <a href="#matches" data-nav="matches">Матчи</a>
+      <a href="#cup" data-nav="cup" aria-label="Лига чемпионов" hidden><span class="nav__long">Лига чемпионов</span><span class="nav__short">ЛЧ</span></a>
     </nav>
     <a class="topbar__admin" href="admin.html">Админ-панель</a>
   </header>
@@ -77,6 +78,22 @@
         </div>
       </div>
       <div id="schedule"></div>
+    </section>
+
+    <section data-view="cup" hidden>
+      <div class="section-head"><h2>Лига чемпионов</h2></div>
+      <div id="cup-overview"></div>
+      <div class="cup-matches" id="cup-matches" hidden>
+        <div class="section-head">
+          <h2>Матчи</h2>
+          <div class="filter" id="cup-filter" role="group" aria-label="Показать матчи Лиги чемпионов">
+            <button data-filter="all" aria-pressed="true">Все</button>
+            <button data-filter="open" aria-pressed="false">Несыгранные</button>
+            <button data-filter="mine" aria-pressed="false">Мои</button>
+          </div>
+        </div>
+        <div id="cup-schedule"></div>
+      </div>
     </section>
   </main>
 

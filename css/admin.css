@@ -39,6 +39,10 @@
 .launch p { color: var(--muted); margin-top: 8px; max-width: 60ch; }
 .launch .btn--primary { min-height: 64px; padding: 0 32px; font-size: 1.25rem; }
 .launch__actions { display: grid; gap: 8px; }
+.playoff-size { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; font-weight: 600; }
+.playoff-size select { width: 5rem; }
+#cup-overview:not(:empty) { margin-top: 40px; }
+.cup-matches .toolbar { margin-top: 20px; }
 #admin-schedule:not(:empty) { margin-top: 40px; }
 
 .clubs { margin-top: 44px; display: grid; gap: 16px; }
@@ -69,6 +73,10 @@
   width: 3.875rem; min-height: 48px; padding: 4px 0 0; text-align: center;
   font: 900 1.875rem/1 var(--display); appearance: textfield; -moz-appearance: textfield;
 }
+.scores { display: grid; justify-items: center; gap: 8px; }
+.score-input--pens { flex-wrap: wrap; justify-content: center; }
+.score-input--pens small { flex-basis: 100%; text-align: center; color: var(--muted); font: 600 .875rem/1 var(--body); }
+.score-input--pens input { min-height: 40px; font-size: 1.5rem; }
 .score-input input::-webkit-inner-spin-button, .score-input input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .result.is-played .score-input input { background: var(--chalk); color: var(--ink); border-color: var(--chalk); }
 .result.is-dirty .score-input input { border-color: var(--ball); }

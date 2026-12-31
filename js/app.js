@@ -1,9 +1,9 @@
 /**
- * app.js — публичный сайт: регистрация, жеребьёвка, участники, таблица, расписание.
+ * app.js — публичный сайт: регистрация, жеребьёвка, участники, таблица, расписание, Лига чемпионов.
  */
 (() => {
   const { $, $$, esc, plural, crest, toast, dialog, withBusy, local, randomToken, reducedMotion, render } = FC27.utils;
-  const { leagueTag, clubText, isStarted, playerMap, latestMatch, standingsTable, schedule, fixture, podium, emptyState } = FC27.tournament;
+  const { leagueTag, clubText, isStarted, stageTitle, cupOf, playerMap, latestMatch, standingsTable, overview, schedule, fixture, podium, emptyState } = FC27.tournament;
 
   const POLL_MS = 15000;
   const KEY_TOKEN = 'fc27.clientToken';
@@ -12,8 +12,8 @@
   let state = null;
   let requestSeq = 0; // ответ, начатый до регистрации, не должен затереть её результат
   let busy = false; // идёт регистрация или показ жеребьёвки: фоновые ответы не перерисовывают страницу
-  let matchFilter = 'all';
-  let celebrated = false;
+  const filters = { league: 'all', cup: 'all' };
+  let celebrated = 0; // сколько пьедесталов уже показано
 
   /* ---------- Данные ---------- */
 
@@ -76,7 +76,7 @@
     const count = participants.length;
     $('#count-players').textContent = count;
     $('#count-players-label').textContent = plural(count, 'участник', 'участника', 'участников');
-    const left = state.matches.filter((m) => !m.played).length;
+    const left = [...state.matches, ...(state.cup?.matches || [])].filter((m) => !m.played).length;
     const second = isStarted(state) ? left : places;
     $('#count-second').textContent = second;
     $('#count-second-label').textContent = isStarted(state)
@@ -88,16 +88,22 @@
     renderPots();
     renderWinners();
     renderPlayers();
-    renderMatches();
+    renderMatches('league');
     render($('#standings'), standingsTable(state, me()?.id));
+    renderCup();
     $('[data-nav="register"]').textContent = !me() ? 'Регистрация' : phase === 'registration' ? 'Моя заявка' : 'Моя команда';
   }
 
   function renderLatest() {
-    const match = latestMatch(state);
+    const cup = cupOf(state);
+    const cupMatch = cup && latestMatch(cup);
+    const leagueMatch = latestMatch(state);
+    // Показываем тот из двух турниров, где счёт ввели позже.
+    const isCup = Boolean(cupMatch) && (Date.parse(cupMatch.playedAt) || 0) >= (Date.parse(leagueMatch?.playedAt) || 0);
+    const match = isCup ? cupMatch : leagueMatch;
     const box = $('#latest');
     box.hidden = !match;
-    render(box, match ? `<h2>Последний матч, тур ${match.round}</h2>${fixture(match, playerMap(state), { meId: me()?.id })}` : '');
+    render(box, match ? `<h2>Последний матч${isCup ? ' Лиги чемпионов' : ''}, ${esc(stageTitle(match).toLowerCase())}</h2>${fixture(match, playerMap(state), { meId: me()?.id })}` : '');
   }
 
   function renderPanel() {
@@ -106,7 +112,7 @@
     let html;
 
     if (player?.team) {
-      html = playerCard(player) + nextMatch(player);
+      html = playerCard(player) + nextMatch(player) + nextCupMatch(player);
     } else if (player) {
       html = `<div class="panel"><h2>${esc(player.name)}, вы в списке</h2>
         <p>${player.skill ? `Ваш навык: ${player.skill}. ` : ''}Команда выпадет здесь, когда администратор запустит турнир.
@@ -152,12 +158,29 @@
     const left = state.matches
       .filter((m) => !m.played && (m.p1 === player.id || m.p2 === player.id))
       .sort((a, b) => a.round - b.round);
-    if (!left.length) return '<p class="note">Все ваши матчи сыграны.</p>';
+    if (!left.length) return `<p class="note">${state.cup ? 'Лига: все' : 'Все'} ваши матчи сыграны.</p>`;
     const [match] = left;
     const players = playerMap(state);
     const rival = players.get(match.p1 === player.id ? match.p2 : match.p1);
     return `<div class="next"><h3>Следующий матч, тур ${match.round}</h3>${fixture(match, players)}
       <p class="note">Соперник: ${esc(rival.name)}, ${esc(clubText(rival.team))}. Осталось сыграть: ${left.length}.</p></div>`;
+  }
+
+  function nextCupMatch(player) {
+    const cup = cupOf(state);
+    if (!cup) return '';
+    const left = cup.matches
+      .filter((m) => !m.played && (m.p1 === player.id || m.p2 === player.id))
+      .sort((a, b) => a.round - b.round);
+    if (!left.length) {
+      const waiting = cup.matches.some((m) => !m.stage && !m.played);
+      return `<p class="note">Лига чемпионов: ${waiting ? 'ваши матчи в группе сыграны, ждём остальных.' : 'все ваши матчи сыграны.'}</p>`;
+    }
+    const [match] = left;
+    const players = playerMap(cup);
+    const rival = players.get(match.p1 === player.id ? match.p2 : match.p1);
+    return `<div class="next"><h3>Лига чемпионов, ${esc(stageTitle(match).toLowerCase())}</h3>${fixture(match, players)}
+      <p class="note">${rival ? `Соперник: ${esc(rival.name)}, ${esc(clubText(rival.team))}.` : 'Соперник ещё не определился.'}</p></div>`;
   }
 
   /** После запуска яркими остаются только клубы, доставшиеся участникам. */
@@ -182,12 +205,19 @@
 
   function renderWinners() {
     const box = $('#winners');
-    const html = podium(state);
+    const cup = cupOf(state);
+    const cupHtml = cup ? podium(cup) : '';
+    const leagueHtml = podium(state);
+    const html = [
+      cupHtml && `<h2 class="winners__title">Победители Лиги чемпионов</h2>${cupHtml}`,
+      leagueHtml && `<h2 class="winners__title">Победители ${cup ? 'лиги' : 'турнира'}</h2>${leagueHtml}`
+    ].filter(Boolean).join('');
+    const shown = Number(Boolean(cupHtml)) + Number(Boolean(leagueHtml));
     box.hidden = !html;
     $('#hero').classList.toggle('hero--after', Boolean(html));
-    render(box, html && `<h2 class="winners__title">Победители турнира</h2>${html}`);
-    if (html && !celebrated) confetti(box);
-    celebrated = Boolean(html);
+    render(box, html);
+    if (shown > celebrated) confetti(box);
+    celebrated = shown;
   }
 
   /** Короткий залп конфетти в цветах медалей. */
@@ -233,18 +263,29 @@
     render($('#players'), html);
   }
 
-  function renderMatches() {
+  /** kind: league — раздел «Матчи», cup — матчи в разделе «Лига чемпионов». */
+  function renderMatches(kind) {
+    const data = kind === 'cup' ? cupOf(state) : state;
     const mine = me();
-    const filter = $('#match-filter');
-    $('[data-filter="mine"]', filter).hidden = !mine;
-    if (matchFilter === 'mine' && !mine) matchFilter = 'all';
-    filter.hidden = !isStarted(state);
-    $$('button', filter).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === matchFilter)));
-    render($('#schedule'), schedule(state, {
+    const box = $(kind === 'cup' ? '#cup-filter' : '#match-filter');
+    $('[data-filter="mine"]', box).hidden = !mine;
+    if (filters[kind] === 'mine' && !mine) filters[kind] = 'all';
+    box.hidden = !isStarted(data);
+    $$('button', box).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === filters[kind])));
+    render($(kind === 'cup' ? '#cup-schedule' : '#schedule'), schedule(data, {
       meId: mine?.id,
-      playerId: matchFilter === 'mine' ? mine.id : '',
-      onlyOpen: matchFilter === 'open'
+      playerId: filters[kind] === 'mine' ? mine.id : '',
+      onlyOpen: filters[kind] === 'open'
     }));
+  }
+
+  function renderCup() {
+    const cup = cupOf(state);
+    $('[data-nav="cup"]').hidden = !cup;
+    $('#cup-matches').hidden = !cup;
+    render($('#cup-overview'), cup ? overview(cup, me()?.id)
+      : emptyState('Лига чемпионов ещё не началась', 'Она появится, когда администратор её запустит.'));
+    if (cup) renderMatches('cup');
   }
 
   /* ---------- Регистрация и жеребьёвка ---------- */
@@ -349,7 +390,7 @@
 
   function route() {
     const hash = location.hash.slice(1);
-    const known = ['home', 'register', 'players', 'table', 'matches'];
+    const known = ['home', 'register', 'players', 'table', 'matches', 'cup'];
     const target = known.includes(hash) ? hash : 'home';
     const view = target === 'register' ? 'home' : target;
     $$('[data-view]').forEach((section) => { section.hidden = section.dataset.view !== view; });
@@ -371,11 +412,13 @@
     $('#main').focus();
   });
   $('#player-search').addEventListener('input', () => state?.participants && renderPlayers());
-  $('#match-filter').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-filter]');
-    if (!button || !state?.participants) return;
-    matchFilter = button.dataset.filter;
-    renderMatches();
+  [['#match-filter', 'league'], ['#cup-filter', 'cup']].forEach(([selector, kind]) => {
+    $(selector).addEventListener('click', (event) => {
+      const button = event.target.closest('[data-filter]');
+      if (!button || !state?.participants) return;
+      filters[kind] = button.dataset.filter;
+      renderMatches(kind);
+    });
   });
 
   $('#panel').addEventListener('submit', (event) => {

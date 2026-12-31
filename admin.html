@@ -43,6 +43,7 @@
         <button role="tab" id="tab-tournament" aria-controls="panel-tournament" aria-selected="false" tabindex="-1">Турнир</button>
         <button role="tab" id="tab-results" aria-controls="panel-results" aria-selected="false" tabindex="-1">Результаты</button>
         <button role="tab" id="tab-standings" aria-controls="panel-standings" aria-selected="false" tabindex="-1">Таблица</button>
+        <button role="tab" id="tab-cup" aria-controls="panel-cup" aria-selected="false" tabindex="-1">Лига чемпионов</button>
       </div>
 
       <div class="tabpanel" id="panel-players" role="tabpanel" aria-labelledby="tab-players">
@@ -83,6 +84,19 @@
 
       <div class="tabpanel" id="panel-standings" role="tabpanel" aria-labelledby="tab-standings" hidden>
         <div id="standings"></div>
+      </div>
+
+      <div class="tabpanel" id="panel-cup" role="tabpanel" aria-labelledby="tab-cup" hidden>
+        <div id="cup-launch"></div>
+        <div id="cup-overview"></div>
+        <div class="cup-matches" id="cup-matches" hidden>
+          <h2>Результаты</h2>
+          <div class="toolbar">
+            <label class="field"><span>Игрок</span><select id="cup-player"></select></label>
+            <label class="check"><input type="checkbox" id="cup-only-open"> Только несыгранные</label>
+          </div>
+          <div id="cup-results"></div>
+        </div>
       </div>
     </section>
   </main>

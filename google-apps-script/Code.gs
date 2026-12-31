@@ -12,6 +12,7 @@
  *   5. Клубы и выдача команд
  *   6. Турнир: расписание, запуск, сброс, состояние для сайта
  *   7. Матчи и турнирная таблица
+ *   8. Лига чемпионов: группа с ответными матчами и плей-офф
  *
  * Запрос:  POST, тело — JSON { action, token?, ...параметры }
  *          Content-Type: text/plain, чтобы браузер не отправлял CORS preflight,
@@ -31,6 +32,7 @@ const LIMITS = {
   MAX_GOALS: 99,
   MIN_PLAYERS: 3,
   MAX_PLAYERS: 30, // уже 435 матчей «каждый с каждым»
+  MAX_CUP_PLAYERS: 20, // в два круга это уже 380 матчей группы
   CLUBS_PER_LEAGUE: 5,
   PASSWORD_MIN: 8,
   SESSION_HOURS: 12,
@@ -69,6 +71,26 @@ const TABLES = {
     key: 'Игрок',
     headers: ['Место', 'Игрок', 'Команда', 'Игры', 'Победы', 'Ничьи', 'Поражения', 'Забито', 'Пропущено', 'Разница', 'Очки'],
     numbers: ['Место', 'Игры', 'Победы', 'Ничьи', 'Поражения', 'Забито', 'Пропущено', 'Разница', 'Очки']
+  }
+};
+
+/**
+ * Лига чемпионов живёт на своих листах рядом с лигой. Их создаёт её запуск,
+ * поэтому setup() о них не знает и заново его выполнять не нужно.
+ */
+const CUP_TABLES = {
+  MATCHES: {
+    name: 'ЛЧ Матчи',
+    key: 'Код',
+    headers: TABLES.MATCHES.headers.concat(['Пенальти 1', 'Пенальти 2']),
+    numbers: TABLES.MATCHES.numbers.concat(['Пенальти 1', 'Пенальти 2']),
+    dates: ['Сыгран']
+  },
+  RESULTS: {
+    name: 'ЛЧ Группа',
+    key: 'Игрок',
+    headers: TABLES.RESULTS.headers,
+    numbers: TABLES.RESULTS.numbers
   }
 };
 
@@ -213,6 +235,10 @@ function routes_() {
     'admin.startTournament': { run: startTournament_, admin: true, write: true },
     'admin.saveResult': { run: saveResult_, admin: true, write: true },
     'admin.clearResult': { run: clearResult_, admin: true, write: true },
+    'admin.startCup': { run: startCup_, admin: true, write: true },
+    'admin.saveCupResult': { run: saveCupResult_, admin: true, write: true },
+    'admin.clearCupResult': { run: clearCupResult_, admin: true, write: true },
+    'admin.resetCup': { run: resetCup_, admin: true, write: true },
     'admin.resetMatches': { run: resetMatches_, admin: true, write: true },
     'admin.newTournament': { run: newTournament_, admin: true, write: true }
   };
@@ -296,10 +322,11 @@ function withLock_(callback) {
  */
 function onEdit(e) {
   const name = e.range.getSheet().getName();
-  const recalculate = { 'Матчи': writeResults_, 'Команды': writeStrengths_ }[name];
+  const recalculate = { 'Матчи': writeResults_, 'ЛЧ Матчи': recalculateCup_, 'Команды': writeStrengths_ }[name];
   if (!recalculate) return;
   withLock_(function () {
-    if (name === TABLES.MATCHES.name) stampEditedMatches_(e);
+    if (name === TABLES.MATCHES.name) stampEditedMatches_(e, readMatches_());
+    if (name === CUP_TABLES.MATCHES.name) stampEditedMatches_(e, readCupMatches_());
     recalculate();
     SpreadsheetApp.flush();
     bumpStateVersion_();
@@ -732,13 +759,18 @@ function renameParticipant_(request) {
   // Имя продублировано в расписании и итогах — обновляем и там.
   const matches = readMatches_();
   if (!matches.rows.length) return;
-  updateAllRows_(matches, ['Игрок 1', 'Игрок 2'], function (match) {
-    return {
-      'Игрок 1': match['ID 1'] === participant.ID ? name : match['Игрок 1'],
-      'Игрок 2': match['ID 2'] === participant.ID ? name : match['Игрок 2']
-    };
+  const cup = readCupMatches_();
+  [matches, cup].forEach(function (table) {
+    if (!table) return;
+    updateAllRows_(table, ['Игрок 1', 'Игрок 2'], function (match) {
+      return {
+        'Игрок 1': match['ID 1'] === participant.ID ? name : match['Игрок 1'],
+        'Игрок 2': match['ID 2'] === participant.ID ? name : match['Игрок 2']
+      };
+    });
   });
   writeResults_();
+  writeCupResults_();
 }
 
 function setSkill_(request) {
@@ -960,15 +992,20 @@ function changeTeam_(request) {
   changes[participant.ID] = teamColumns_(club);
   updateAllRows_(participants, TEAM_COLUMNS, function (p) { return changes[p.ID] || pick_(p, TEAM_COLUMNS); });
 
-  updateAllRows_(matches, ['Команда 1', 'Команда 2'], function (match) {
-    const first = changes[match['ID 1']];
-    const second = changes[match['ID 2']];
-    return {
-      'Команда 1': first ? first['Команда'] : match['Команда 1'],
-      'Команда 2': second ? second['Команда'] : match['Команда 2']
-    };
+  // В лиге и Лиге чемпионов участник играет одной и той же командой.
+  [matches, readCupMatches_()].forEach(function (table) {
+    if (!table) return;
+    updateAllRows_(table, ['Команда 1', 'Команда 2'], function (match) {
+      const first = changes[match['ID 1']];
+      const second = changes[match['ID 2']];
+      return {
+        'Команда 1': first ? first['Команда'] : match['Команда 1'],
+        'Команда 2': second ? second['Команда'] : match['Команда 2']
+      };
+    });
   });
   writeResults_();
+  writeCupResults_();
 }
 
 function teamColumns_(club) {
@@ -1188,8 +1225,9 @@ function startTournament_() {
   writeResults_();
 }
 
-/** Стирает расписание, счёт, итоги и команды. Участники и навыки остаются. */
+/** Стирает расписание, счёт, итоги и команды, а с ними и Лигу чемпионов. Участники и навыки остаются. */
 function resetMatches_() {
+  resetCup_();
   clearTable_(readTable_(TABLES.MATCHES));
   clearTable_(readTable_(TABLES.RESULTS));
   updateAllRows_(readTable_(TABLES.PARTICIPANTS), TEAM_COLUMNS, function () {
@@ -1197,8 +1235,9 @@ function resetMatches_() {
   });
 }
 
-/** Стирает участников, матчи и итоги. Набор клубов остаётся. */
+/** Стирает участников, матчи и итоги обоих турниров. Набор клубов остаётся. */
 function newTournament_() {
+  resetCup_();
   clearTable_(readTable_(TABLES.MATCHES));
   clearTable_(readTable_(TABLES.RESULTS));
   clearTable_(readTable_(TABLES.PARTICIPANTS));
@@ -1260,20 +1299,24 @@ function buildState_() {
       return { name: club.name, league: club.league, inGame: club.inGame, logo: club.logo, strength: club.strength };
     }),
     leagues: countLeagues_(allClubs),
-    matches: matchRows.map(function (m) {
-      const played = isPlayed_(m);
-      return {
-        id: String(m['Код']),
-        round: Number(m['Тур']),
-        p1: String(m['ID 1']),
-        p2: String(m['ID 2']),
-        goals1: played ? m['Счёт 1'] : null,
-        goals2: played ? m['Счёт 2'] : null,
-        played: played,
-        playedAt: played ? toIso_(m['Сыгран']) : ''
-      };
-    }),
-    standings: computeStandings_(participants, matchRows)
+    matches: matchRows.map(matchState_),
+    standings: computeStandings_(participants, matchRows),
+    maxCupPlayers: LIMITS.MAX_CUP_PLAYERS,
+    cup: buildCupState_(participants)
+  };
+}
+
+function matchState_(m) {
+  const played = isPlayed_(m);
+  return {
+    id: String(m['Код']),
+    round: Number(m['Тур']),
+    p1: String(m['ID 1']),
+    p2: String(m['ID 2']),
+    goals1: played ? m['Счёт 1'] : null,
+    goals2: played ? m['Счёт 2'] : null,
+    played: played,
+    playedAt: played ? toIso_(m['Сыгран']) : ''
   };
 }
 
@@ -1292,9 +1335,13 @@ function isGoals_(value) {
   return typeof value === 'number' && value % 1 === 0 && value >= 0 && value <= LIMITS.MAX_GOALS;
 }
 
-/** Матч сыгран, когда заполнены оба числа. */
-function isPlayed_(match) {
+function hasScore_(match) {
   return isGoals_(match['Счёт 1']) && isGoals_(match['Счёт 2']);
+}
+
+/** Матч сыгран, когда заполнены оба числа, а в плей-офф ещё и известен победитель. */
+function isPlayed_(match) {
+  return hasScore_(match) && (!cupPosition_(match) || cupWinner_(match) !== '');
 }
 
 function saveResult_(request) {
@@ -1335,11 +1382,11 @@ function stampMatch_(matches, match, wasPlayed) {
   else if (!played && match['Сыгран'] !== '') updateRow_(matches, match, { 'Сыгран': '' });
 }
 
-/** То же для счёта, вписанного прямо на листе «Матчи». */
-function stampEditedMatches_(e) {
-  const matches = readMatches_();
+/** То же для счёта, вписанного прямо в таблицу. matches — лист, на котором его вписали. */
+function stampEditedMatches_(e, matches) {
+  if (!matches) return;
   const range = e.range;
-  const scoreEdited = ['Счёт 1', 'Счёт 2'].some(function (h) {
+  const scoreEdited = ['Счёт 1', 'Счёт 2', 'Пенальти 1', 'Пенальти 2'].some(function (h) {
     return matches.columns[h] >= range.getColumn() && matches.columns[h] <= range.getLastColumn();
   });
   if (!scoreEdited) return;
@@ -1354,11 +1401,14 @@ function stampEditedMatches_(e) {
 /** Пересчитывает лист «Итоги». */
 function writeResults_() {
   SpreadsheetApp.flush();
-  const state = buildState_();
-  const results = readTable_(TABLES.RESULTS);
+  writeStandings_(TABLES.RESULTS, buildState_().standings);
+}
+
+function writeStandings_(def, standings) {
+  const results = readTable_(def);
   clearTable_(results);
   SpreadsheetApp.flush();
-  appendRows_(results, state.standings.map(function (row) {
+  appendRows_(results, standings.map(function (row) {
     return {
       'Место': row.place,
       'Игрок': row.name,
@@ -1409,8 +1459,10 @@ function compareStats_(a, b) {
  * При равенстве трёх показателей решают очки в личных встречах между равными.
  * Если равно всё, после последнего матча участники делят место (1, 1, 3);
  * пока турнир идёт, места показываются подряд.
+ * strict — делить места нельзя (от них зависит выход в плей-офф): решает жребий,
+ * то есть порядок случайных ID. Он не меняется от пересчёта к пересчёту.
  */
-function computeStandings_(participants, matchRows) {
+function computeStandings_(participants, matchRows, strict) {
   const stats = {};
   const rows = [];
   function add(id, name, team) {
@@ -1449,7 +1501,7 @@ function computeStandings_(participants, matchRows) {
     }
   });
   function compare(a, b) {
-    return compareStats_(a, b) || duel[b.id] - duel[a.id];
+    return compareStats_(a, b) || duel[b.id] - duel[a.id] || (strict ? (a.id < b.id ? -1 : 1) : 0);
   }
 
   rows.sort(compare);
@@ -1459,4 +1511,321 @@ function computeStandings_(participants, matchRows) {
     row.place = shared ? rows[index - 1].place : index + 1;
   });
   return rows;
+}
+
+/* ==================================================================== */
+/* 8. Лига чемпионов                                                    */
+/* ==================================================================== */
+
+/**
+ * Отдельный турнир теми же игроками и командами, лигу он не меняет.
+ * Группа — матчи G1, G2 …, плей-офф — CUP-<игроков в стадии>-<номер матча>:
+ * CUP-4-1 и CUP-4-2 — полуфиналы, CUP-2-1 — финал. Строки плей-офф создаются
+ * сразу при запуске, игроки в них появляются по ходу турнира.
+ */
+const CUP_SIZES = [2, 4, 8, 16];
+const CUP_WINNER_OF = { 16: '1/8 финала', 8: 'четвертьфинала', 4: 'полуфинала' };
+
+/** Матчи Лиги чемпионов или null, если её ни разу не запускали. */
+function readCupMatches_() {
+  return getSpreadsheet_().getSheetByName(CUP_TABLES.MATCHES.name) ? readTable_(CUP_TABLES.MATCHES) : null;
+}
+
+/** playoffSize — сколько лучших выходит из группы: 2, 4, 8 или 16. */
+function startCup_(request) {
+  if (!readMatches_().rows.length) {
+    throw apiError_('NOT_STARTED', 'Сначала создайте турнир-лигу: Лига чемпионов играется теми же командами.');
+  }
+  const existing = readCupMatches_();
+  if (existing && existing.rows.length) throw apiError_('STALE', 'Лига чемпионов уже создана.');
+
+  const byId = {};
+  readTable_(TABLES.PARTICIPANTS).rows.forEach(function (p) {
+    if (byId[p.ID]) throw apiError_('DUPLICATE_ID', 'На листе «Участники» повторяется ID ' + p.ID + '.');
+    if (!p['Команда']) throw apiError_('NO_TEAM', 'У участника ' + p['Имя'] + ' нет команды.');
+    byId[p.ID] = p;
+  });
+  const ids = Object.keys(byId);
+  const size = request.playoffSize;
+  if (ids.length < LIMITS.MIN_PLAYERS || ids.length > LIMITS.MAX_CUP_PLAYERS) {
+    throw apiError_('BAD_REQUEST', 'Для Лиги чемпионов нужно от ' + LIMITS.MIN_PLAYERS + ' до ' + LIMITS.MAX_CUP_PLAYERS + ' участников.');
+  }
+  if (CUP_SIZES.indexOf(size) === -1 || size >= ids.length) {
+    throw apiError_('BAD_REQUEST', 'В плей-офф может выйти 2, 4, 8 или 16 игроков, но меньше, чем участников.');
+  }
+
+  const firstLeg = buildRoundRobin_(shuffle_(ids));
+  // Ответный круг: те же пары, но стороны поменялись.
+  const rounds = firstLeg.concat(firstLeg.map(function (pairs) {
+    return pairs.map(function (pair) { return [pair[1], pair[0]]; });
+  }));
+  const schedule = [];
+  rounds.forEach(function (pairs, index) {
+    pairs.forEach(function (pair) {
+      const number = schedule.length + 1;
+      schedule.push({
+        '№': number, 'Тур': index + 1, 'Код': 'G' + number,
+        'Игрок 1': byId[pair[0]]['Имя'], 'Команда 1': byId[pair[0]]['Команда'], 'Счёт 1': '',
+        'Счёт 2': '', 'Команда 2': byId[pair[1]]['Команда'], 'Игрок 2': byId[pair[1]]['Имя'],
+        'ID 1': pair[0], 'ID 2': pair[1], 'Сыгран': '', 'Пенальти 1': '', 'Пенальти 2': ''
+      });
+    });
+  });
+
+  ensureSheet_(getSpreadsheet_(), CUP_TABLES.MATCHES);
+  ensureSheet_(getSpreadsheet_(), CUP_TABLES.RESULTS);
+  SpreadsheetApp.flush();
+  appendRows_(readCupMatches_(), schedule.concat(buildPlayoff_(size, rounds.length, schedule.length)));
+  writeCupResults_();
+}
+
+/** Стирает только Лигу чемпионов: лига, участники и команды остаются. */
+function resetCup_() {
+  const spreadsheet = getSpreadsheet_();
+  Object.keys(CUP_TABLES).forEach(function (key) {
+    if (spreadsheet.getSheetByName(CUP_TABLES[key].name)) clearTable_(readTable_(CUP_TABLES[key]));
+  });
+}
+
+function saveCupResult_(request) {
+  if (!isGoals_(request.goals1) || !isGoals_(request.goals2)) {
+    throw apiError_('INVALID_SCORE', 'Счёт — целые числа от 0 до ' + LIMITS.MAX_GOALS + '.');
+  }
+  const penalties = /^CUP-/.test(request.matchId) && request.goals1 === request.goals2;
+  if (penalties && (!isGoals_(request.pens1) || !isGoals_(request.pens2) || request.pens1 === request.pens2)) {
+    throw apiError_('INVALID_SCORE', 'В плей-офф нужен победитель: при ничьей укажите счёт серии пенальти.');
+  }
+  writeCupScore_(request, {
+    'Счёт 1': request.goals1,
+    'Счёт 2': request.goals2,
+    'Пенальти 1': penalties ? request.pens1 : '',
+    'Пенальти 2': penalties ? request.pens2 : ''
+  });
+}
+
+function clearCupResult_(request) {
+  writeCupScore_(request, { 'Счёт 1': '', 'Счёт 2': '', 'Пенальти 1': '', 'Пенальти 2': '' });
+}
+
+/**
+ * Коды матчей повторяются в каждом турнире, поэтому сверяются и игроки: вкладка,
+ * открытая до перезапуска, не запишет счёт в чужой матч.
+ */
+function writeCupScore_(request, score) {
+  const matches = readCupMatches_();
+  const match = (matches ? matches.rows : []).filter(function (m) {
+    return m['Код'] === request.matchId && m['ID 1'] === request.p1 && m['ID 2'] === request.p2;
+  })[0];
+  if (!match) throw apiError_('NOT_FOUND', 'Матч не найден: расписание изменилось. Обновите страницу.');
+  const position = cupPosition_(match);
+  if (position && (!match['ID 1'] || !match['ID 2'])) {
+    throw apiError_('NOT_READY', 'Соперники в этом матче ещё не определились.');
+  }
+  const wasPlayed = isPlayed_(match);
+  // Пока меняем только в памяти: если правка ломает сыгранный плей-офф, в таблицу ничего не попадёт.
+  Object.keys(score).forEach(function (h) { match[h] = score[h]; });
+  const plan = planPlayoff_(matches.rows);
+  requireNoConflict_(matches.rows, position, plan);
+
+  updateRow_(matches, match, score);
+  stampMatch_(matches, match, wasPlayed);
+  applyPlayoff_(matches, plan);
+  writeCupResults_();
+}
+
+/** После правки прямо на листе «ЛЧ Матчи»: пары плей-офф и таблица группы. */
+function recalculateCup_() {
+  const matches = readCupMatches_();
+  if (!matches) return;
+  const plan = planPlayoff_(matches.rows);
+  applyPlayoff_(matches, plan);
+  if (plan.some(function (change) { return change.frozen; })) {
+    getSpreadsheet_().toast('Правка меняет состав уже сыгранных матчей плей-офф. Их пары оставлены прежними.', 'FC27');
+  }
+  writeCupResults_();
+}
+
+/** Пересчитывает лист «ЛЧ Группа». */
+function writeCupResults_() {
+  SpreadsheetApp.flush();
+  const cup = buildState_().cup;
+  if (cup) writeStandings_(CUP_TABLES.RESULTS, cup.standings);
+}
+
+/** Состояние Лиги чемпионов для сайта или null, если она не запущена. */
+function buildCupState_(participants) {
+  const table = readCupMatches_();
+  if (!table || !table.rows.length) return null;
+  const rows = table.rows;
+  const finished = rows.every(isPlayed_);
+  const standings = computeStandings_(participants, rows.filter(function (m) { return !cupPosition_(m); }), true);
+  return {
+    format: 'cup',
+    phase: finished ? 'finished' : 'playing',
+    playoffSize: playoffSize_(rows),
+    podium: finished ? cupPodium_(rows, standings) : null,
+    matches: rows.map(function (m) {
+      const match = matchState_(m);
+      const position = cupPosition_(m);
+      if (!position) return match;
+      const penalties = match.played && match.goals1 === match.goals2;
+      match.stage = position.stage; // сколько игроков в стадии: 4 — полуфинал
+      match.slot1 = slotLabel_(rows, position, 0); // кого ждёт пустое место
+      match.slot2 = slotLabel_(rows, position, 1);
+      match.pens1 = penalties ? m['Пенальти 1'] : null;
+      match.pens2 = penalties ? m['Пенальти 2'] : null;
+      return match;
+    }),
+    standings: standings
+  };
+}
+
+/** { stage, index } для матча плей-офф, null для остальных. */
+function cupPosition_(match) {
+  const parts = /^CUP-(2|4|8|16)-(\d+)$/.exec(match['Код']);
+  return parts ? { stage: Number(parts[1]), index: Number(parts[2]) - 1 } : null;
+}
+
+/** Сколько игроков выходит из группы; 0, если плей-офф нет. */
+function playoffSize_(rows) {
+  return rows.reduce(function (size, m) {
+    const position = cupPosition_(m);
+    return position ? Math.max(size, position.stage) : size;
+  }, 0);
+}
+
+/** Места группы в порядке сетки: 4 → [1, 4, 2, 3]. Первые два встретятся только в финале. */
+function bracketSeeds_(size) {
+  let seeds = [1];
+  while (seeds.length < size) {
+    const sum = seeds.length * 2 + 1;
+    seeds = seeds.reduce(function (list, seed) { return list.concat(seed, sum - seed); }, []);
+  }
+  return seeds;
+}
+
+/** Чего ждёт пустое место в сетке: «2 место» или «Победитель полуфинала 1». */
+function slotLabel_(rows, position, side) {
+  const size = playoffSize_(rows);
+  const slot = position.index * 2 + side;
+  return position.stage === size
+    ? bracketSeeds_(size)[slot] + ' место'
+    : 'Победитель ' + CUP_WINNER_OF[position.stage * 2] + ' ' + (slot + 1);
+}
+
+/** Пустые строки плей-офф для расписания: от первой стадии до финала. */
+function buildPlayoff_(size, lastRound, lastNumber) {
+  const rows = [];
+  for (let stage = size, round = lastRound + 1; stage >= 2; stage /= 2, round++) {
+    for (let i = 1; i <= stage / 2; i++) {
+      rows.push({
+        '№': lastNumber + rows.length + 1, 'Тур': round, 'Код': 'CUP-' + stage + '-' + i,
+        'Игрок 1': '', 'Команда 1': '', 'Счёт 1': '', 'Счёт 2': '', 'Команда 2': '', 'Игрок 2': '',
+        'ID 1': '', 'ID 2': '', 'Сыгран': '', 'Пенальти 1': '', 'Пенальти 2': ''
+      });
+    }
+  }
+  rows.forEach(function (m) {
+    m['Игрок 1'] = slotLabel_(rows, cupPosition_(m), 0);
+    m['Игрок 2'] = slotLabel_(rows, cupPosition_(m), 1);
+  });
+  return rows;
+}
+
+/** ID победителя матча плей-офф: по голам, при ничьей по пенальти. '' — ещё неизвестен. */
+function cupWinner_(match) {
+  if (!match['ID 1'] || !match['ID 2'] || !hasScore_(match)) return '';
+  let diff = match['Счёт 1'] - match['Счёт 2'];
+  if (diff === 0 && isGoals_(match['Пенальти 1']) && isGoals_(match['Пенальти 2'])) {
+    diff = match['Пенальти 1'] - match['Пенальти 2'];
+  }
+  return diff > 0 ? match['ID 1'] : diff < 0 ? match['ID 2'] : '';
+}
+
+/**
+ * Какие пары плей-офф должны измениться при текущих результатах: [{ match, ids, frozen }].
+ * frozen — замена затронула бы уже введённый счёт, поэтому пара остаётся прежней.
+ * Посев замораживается целиком с первым счётом плей-офф, иначе один игрок мог бы
+ * оказаться в двух парах.
+ */
+function planPlayoff_(rows) {
+  const size = playoffSize_(rows);
+  if (!size) return [];
+  const group = rows.filter(function (m) { return !cupPosition_(m); });
+  const cup = rows.filter(cupPosition_);
+  const isBusy = function (m) { return Boolean(m['ID 1'] && m['ID 2']) && hasScore_(m); };
+  const seeded = group.every(isPlayed_) ? computeStandings_([], group, true) : null;
+  const seeds = bracketSeeds_(size);
+  const seedingFrozen = cup.some(isBusy);
+
+  const byCode = {};
+  cup.forEach(function (m) { byCode[m['Код']] = m; });
+  const occupant = function (position, side) {
+    const slot = position.index * 2 + side;
+    if (position.stage === size) return seeded ? seeded[seeds[slot] - 1].id : '';
+    const previous = byCode['CUP-' + position.stage * 2 + '-' + (slot + 1)];
+    return previous ? cupWinner_(previous) : '';
+  };
+
+  return cup.map(function (m) {
+    const position = cupPosition_(m);
+    return {
+      match: m,
+      ids: [occupant(position, 0), occupant(position, 1)],
+      frozen: position.stage === size ? seedingFrozen : isBusy(m)
+    };
+  }).filter(function (change) {
+    return change.ids[0] !== change.match['ID 1'] || change.ids[1] !== change.match['ID 2'];
+  });
+}
+
+/** Правка из админ-панели не должна менять пары, в которых уже есть счёт. */
+function requireNoConflict_(rows, edited, plan) {
+  const size = playoffSize_(rows);
+  const conflict = plan.some(function (change) {
+    if (!change.frozen) return false;
+    const position = cupPosition_(change.match);
+    if (!edited) return position.stage === size;
+    return position.stage * 2 === edited.stage && position.index === Math.floor(edited.index / 2);
+  });
+  if (!conflict) return;
+  throw apiError_('PLAYOFF_STARTED', edited
+    ? 'Следующий матч плей-офф уже сыгран, а правка меняет его участника. Сначала сбросьте результат следующего матча.'
+    : 'Плей-офф уже начался, а правка меняет его пары. Сначала сбросьте результаты плей-офф, начиная с последних.');
+}
+
+function applyPlayoff_(matches, plan) {
+  const people = {};
+  matches.rows.forEach(function (m) {
+    if (cupPosition_(m)) return;
+    people[m['ID 1']] = { name: m['Игрок 1'], team: m['Команда 1'] };
+    people[m['ID 2']] = { name: m['Игрок 2'], team: m['Команда 2'] };
+  });
+  plan.forEach(function (change) {
+    if (change.frozen) return;
+    const position = cupPosition_(change.match);
+    const patch = {};
+    change.ids.forEach(function (id, side) {
+      const person = people[id];
+      patch['ID ' + (side + 1)] = id;
+      patch['Игрок ' + (side + 1)] = person ? person.name : slotLabel_(matches.rows, position, side);
+      patch['Команда ' + (side + 1)] = person ? person.team : '';
+    });
+    updateRow_(matches, change.match, patch);
+  });
+}
+
+/**
+ * Призёры: победитель и проигравший финала, третье место делят проигравшие в
+ * полуфиналах. Если из группы выходили двое, третий — игрок с третьим местом в группе.
+ */
+function cupPodium_(rows, standings) {
+  const loser = function (m) { return cupWinner_(m) === m['ID 1'] ? m['ID 2'] : m['ID 1']; };
+  const stage = function (n) {
+    return rows.filter(function (m) { const p = cupPosition_(m); return p && p.stage === n; });
+  };
+  const final = stage(2)[0];
+  const third = playoffSize_(rows) === 2 ? [standings[2].id] : stage(4).map(loser);
+  return [{ id: cupWinner_(final), place: 1 }, { id: loser(final), place: 2 }]
+    .concat(third.map(function (id) { return { id: id, place: 3 }; }));
 }
